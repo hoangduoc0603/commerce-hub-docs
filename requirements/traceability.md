@@ -53,7 +53,7 @@ Thành phần sở hữu đã chốt cho G0–G1 ở phase thiết kế: mỗi s
 | N4 | 3 | Mất 100% webhook trong 30 phút |
 | N7, N8 | 3 | Sàn giảm hạn mức, một sàn sập, Workspace lớn chiếm 30% tải |
 | N6 | 5 | Flash sale 500 đơn/s |
-| N12 | 0 (khung), 2 (xuyên Kafka) | Một đơn đi qua mọi thành phần. **G0 xong phần khung (2026-11-28, [G0-30](../.scratch/g0-platform/issues/30-hello-observability.md)):** `hello` có trace (span HTTP và JDBC trên Tempo), log ECS có `trace_id` trên Loki, metric có exemplar; dashboard [Service overview](https://grafana.lab.internal/d/service-overview/service-overview?var-service=hello); trace mẫu `51e7a2fee892be06eb5e3388419355c5` (Tempo giữ 7 ngày) |
+| N12 | 0 (khung), 2 (xuyên Kafka) | Một đơn đi qua mọi thành phần. **G0 xong phần khung (2026-11-28, [G0-30](../.scratch/g0-platform/issues/30-hello-observability.md)):** `hello` có trace (span HTTP và JDBC trên Tempo), log ECS có `trace_id` trên Loki, metric có exemplar; dashboard [Service overview](https://grafana.lab.internal/d/service-overview/service-overview?var-service=hello); trace mẫu `51e7a2fee892be06eb5e3388419355c5` (Tempo giữ 7 ngày). **Cổng ra khỏi G0 đạt (2026-11-28, [G0-34](../.scratch/g0-platform/issues/34-g0-close-adr-0004-gate.md), [bản ghi G0 mục 12](../experiments/2026-11-g0.md#12-đóng-g0-cổng-ra-ram-toàn-cụm-rss-của-hello)):** kiểm lại qua `edge` sau khi `hello` lên Spring Boot 4.2.0, trace `12ed930f5d20f9e0ff1b640f879e5030` |
 | N16 | 4 | Kill pod giữa saga, giữa lúc giữ tồn |
 | N9, N10, N15 | 7 | SLO, diễn tập khôi phục, deploy dưới tải |
 | N11, N14 | 1 (cô lập, mã hóa), 4 (xóa dữ liệu) | Test cô lập tự động, kiểm job dọn dẹp |
@@ -73,4 +73,5 @@ Thành phần sở hữu đã chốt cho G0–G1 ở phase thiết kế: mỗi s
 
 - `carrier-sim` và đơn tự vận chuyển chuyển sang P1 (F6.2), nên giai đoạn 4 chỉ làm giao hàng qua sàn.
 - Giai đoạn 1 đã có giữ tồn (F4.2a) và sổ cái (F4.3a). Lý do: chúng là nền cho mọi luồng sau, và cần có sớm để đo Oversell.
+- **(2026-11-29)** Giai đoạn 0 xong ([G0-34](../.scratch/g0-platform/issues/34-g0-close-adr-0004-gate.md)). Quyết định giữ hay sửa [ADR-0004](../adr/0004-single-instance-by-default-on-homelab.md) theo bản đo RAM của G0 dời tới đầu giai đoạn 1, khi Kafka lên. Tải đăng nhập Keycloak và RAM của Mailpit chưa đo, đề xuất chuyển sang giai đoạn 1 cùng F1.1a, F1.1b (chờ chủ repo duyệt).
 - **(2026-11-15)** Phần hạ tầng sâu của giai đoạn 0 xếp sang giai đoạn 7, gồm cả backup `pg-main` (N10 phần archive WAL và base backup). Danh sách ở [spec G0](../.scratch/g0-platform/spec.md) mục "Sửa phạm vi 2026-11-15". N9, N10, N15 vẫn đo ở giai đoạn 7 như bảng mục 2.

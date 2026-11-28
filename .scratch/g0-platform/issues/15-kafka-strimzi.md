@@ -23,3 +23,11 @@ Strimzi 1.3.1 chạy Kafka 4.3.2 KRaft 3 node dual-role, mỗi broker 1 Gi với
 - [ ] Client không có credential không kết nối được listener nội bộ.
 - [ ] `kubectl drain` một node: Drain Cleaner giữ ISR; ghi thời gian.
 - [ ] Topic `perf` đã xóa sau khi đo; kết quả vào `docs/experiments/`.
+
+## Chuyển từ G0-34
+
+Ghi 2026-11-29 ([bản ghi G0 mục 12](../../../experiments/2026-11-g0.md#12-đóng-g0-cổng-ra-ram-toàn-cụm-rss-của-hello)). Hai việc phải xong **trước khi dựng broker**:
+
+- Chốt giữ hay sửa [ADR-0004](../../../adr/0004-single-instance-by-default-on-homelab.md). Hạ tầng G0 cộng phần dự kiến của G1 (Kafka lấy theo ngân sách 3 968 MiB) thiếu khoảng 2,3 GiB theo working set, 0,4 GiB nếu bỏ page cache. Lệch chính: `kube-apiserver` 2,1 GiB thay vì 700 MiB; Strimzi thêm CRD nên phần này còn tăng, đo lại apiserver sau khi cài operator.
+- Scheduler không thấy RAM của apiserver và etcd trên `k8s-cp`: pod trên node đó khai 2 644 Mi request nhưng node dùng 5 665 MiB working set, chỉ còn 2 681 MiB available. Một broker 1 Gi có thể bị xếp vào đó. Xử lý bằng request cho static pod (`kubeadm` patches) hoặc `kubeReserved`, hoặc anti-affinity broker khỏi `k8s-cp`.
+

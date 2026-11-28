@@ -2,7 +2,7 @@
 
 Từ 2026-11-15 hạ tầng chỉ cần mức tối thiểu (CLAUDE.md, mục Chuẩn production); các mục đánh dấu Hoãn tới G7 giữ làm tham khảo. G0 giữ: build một lần, tag SHA, digest, Trivy chặn HIGH/CRITICAL.
 
-- Ngày tra: 2026-11-12; sửa 2026-11-15 theo [ADR-0017](../adr/0017-images-and-charts-on-ghcr.md) (image lên GHCR) và quyết định hoãn hạ tầng sâu sang G7
+- Ngày tra: 2026-11-12; sửa 2026-11-15 theo [ADR-0017](../adr/0017-images-and-charts-on-ghcr.md) (image lên GHCR) và quyết định hoãn hạ tầng sâu sang G7; cập nhật 2026-11-28 theo ticket [G0-34](../.scratch/g0-platform/issues/34-g0-close-adr-0004-gate.md) (RSS và NMT của `hello`, chốt `MaxRAMPercentage` cho G1, GC được chọn)
 - Phiên bản áp dụng: Java 25 (Eclipse Temurin 25.0.5+8), Spring Boot 4.1.2, Docker Buildx/BuildKit (bản đi kèm Docker Desktop lúc build), Trivy v0.76.2, OCI Image Spec (nhánh `main`), Kubernetes 1.37 (kiến trúc node `linux/amd64`), Next.js (docs cập nhật 2026-09-18)
 - Phạm vi: `Dockerfile` và `.dockerignore` của mọi repo trong `services/`, `simulators/`, `frontend/`; bước build image trong reusable workflow ở `platform/.github/workflows/` (chi tiết pipeline xem [`ci-cd.md`](ci-cd.md))
 
@@ -31,9 +31,9 @@ Từ 2026-11-15 hạ tầng chỉ cần mức tối thiểu (CLAUDE.md, mục Ch
 
 ### JVM trong container
 - [ ] Không tắt `UseContainerSupport` (mặc định bật); JVM tự đọc giới hạn bộ nhớ và CPU của cgroup. [JDK 25 – java: -XX:-UseContainerSupport](https://docs.oracle.com/en/java/javase/25/docs/specs/man/java.html)
-- [ ] Đặt heap theo phần trăm, không dùng `-Xmx` cố định: `-XX:MaxRAMPercentage=75` (mặc định chỉ 25%, quá ít cho container một tiến trình). Phần còn lại cho metaspace, code cache, thread stack, direct buffer; con số 75 phải được xác nhận bằng số đo RSS. [JDK 25 – java: -XX:MaxRAMPercentage](https://docs.oracle.com/en/java/javase/25/docs/specs/man/java.html)
+- [x] Đặt heap theo phần trăm, không dùng `-Xmx` cố định: `-XX:MaxRAMPercentage=75` (mặc định chỉ 25%, quá ít cho container một tiến trình). Phần còn lại cho metaspace, code cache, thread stack, direct buffer; con số 75 phải được xác nhận bằng số đo RSS. **Lệch chuẩn ở lab (G0-34, 2026-11-28, [bản ghi G0 mục 12](../experiments/2026-11-g0.md#12-đóng-g0-cổng-ra-ram-toàn-cụm-rss-của-hello)): 50.** Với limit 512 Mi, phần ngoài heap của `hello` trong RSS đo được 227 MiB (CDS/AOT 67, code cache 52, metaspace 26, malloc, thread, phần NMT không đếm), nên heap đầy ở 75% (384 MiB) hay 60% (308 MiB) cộng phần ngoài heap đều vượt limit: rò heap thành OOMKilled của kernel thay vì `OutOfMemoryError`. Quy tắc: trần heap + phần ngoài heap đo được ≤ limit. 50% (256 MiB) cho 483 MiB. Service G1 có JPA, Kafka đo NMT lần đầu lên lab; phần ngoài heap vượt 256 MiB thì nâng limit, không hạ heap dưới 256 MiB. [JDK 25 – java: -XX:MaxRAMPercentage](https://docs.oracle.com/en/java/javase/25/docs/specs/man/java.html)
 - [ ] Tùy chọn JVM truyền qua biến môi trường `JAVA_TOOL_OPTIONS` từ Helm values, không hard-code vào `ENTRYPOINT` (trừ `-XX:AOTCache`). Đổi heap không cần build lại image. [JDK 25 – java (JAVA_TOOL_OPTIONS)](https://docs.oracle.com/en/java/javase/25/docs/specs/man/java.html)
-- [ ] Biết GC nào được chọn: JVM chọn Serial GC nếu thấy dưới 2 CPU hoặc dưới 1792 MB, G1 nếu ngược lại. Pod nhỏ (limit < 1792 Mi) sẽ chạy Serial GC; nếu muốn G1 phải đặt `-XX:+UseG1GC` rõ ràng, và dùng cùng cờ GC ở training run. [JDK 25 – GC Ergonomics](https://docs.oracle.com/en/java/javase/25/gctuning/ergonomics.html)
+- [x] Biết GC nào được chọn: JVM chọn Serial GC nếu thấy dưới 2 CPU hoặc dưới 1792 MB, G1 nếu ngược lại. Đã thấy ở G0-34: `hello` (512 Mi, `ActiveProcessorCount=2`) chạy `-XX:+UseSerialGC`, đủ cho 50 req/s (p99 37,6 ms); giữ Serial, không đặt `-XX:+UseG1GC`. Pod nhỏ (limit < 1792 Mi) sẽ chạy Serial GC; nếu muốn G1 phải đặt `-XX:+UseG1GC` rõ ràng, và dùng cùng cờ GC ở training run. [JDK 25 – GC Ergonomics](https://docs.oracle.com/en/java/javase/25/gctuning/ergonomics.html)
 - [ ] Bật `-XX:+ExitOnOutOfMemoryError` để OOM thì tiến trình thoát và Kubernetes khởi động lại, thay vì chạy tiếp ở trạng thái hỏng. **Chưa xác minh**: cờ này không có trong man page `java` của JDK 25; kiểm bằng `java -XX:+PrintFlagsFinal -version | grep ExitOnOutOfMemoryError`. [JDK 25 – java](https://docs.oracle.com/en/java/javase/25/docs/specs/man/java.html)
 
 ### Đa kiến trúc
@@ -74,6 +74,7 @@ Từ 2026-11-15 hạ tầng chỉ cần mức tối thiểu (CLAUDE.md, mục Ch
 
 - ~~**Registry không TLS, không auth** (`10.20.0.5:5000`, docker-registry 2.8 trên `gw`).~~ Không còn (sửa 2026-11-15, [ADR-0017](../adr/0017-images-and-charts-on-ghcr.md)): image lên GHCR `ghcr.io/<user>/<repo>`, có TLS, CI ghi bằng `GITHUB_TOKEN`. Không cần `insecure-registries` hay cấu hình BuildKit cho registry HTTP; Trivy quét thẳng image trên GHCR hoặc file tar trước khi đẩy. Câu hỏi chưa xác minh về `--insecure` của Trivy không còn.
 - **Chưa ký image** (hoãn G7, 2026-11-15, cùng SBOM và attestation). Cụm chưa có admission controller kiểm chữ ký nên chữ ký chưa chặn được gì. Câu hỏi cũ về registry 2.8 lưu chữ ký không còn; GHCR có lưu được chữ ký cosign và attestation không: **chưa xác minh**, kiểm khi làm ở G7.
+- **`MaxRAMPercentage=50` thay 75 ở lab** (G0-34, 2026-11-28): với limit 512 Mi, 75 làm heap đầy cộng phần ngoài heap vượt limit. Lý do và số đo ở mục "JVM trong container".
 - **Image không đa kiến trúc.** Chỉ build `linux/amd64` vì cụm chỉ có amd64; build thêm arm64 tốn gấp đôi thời gian mà không dùng.
 
 ## Bằng chứng cần có
@@ -89,7 +90,9 @@ Ghi vào `docs/experiments/YYYY-MM-container-image-<service>.md`, đo cho servic
 | Non-root | `docker run --rm --entrypoint id <img>` | `uid=10001`, không phải 0 |
 | Kiến trúc | `docker buildx imagetools inspect <img>` | Có `linux/amd64` |
 | SBOM và nhãn | `docker buildx imagetools inspect <img> --format '{{ json .SBOM.SPDX }}'` (SBOM **Hoãn tới G7**); `docker image inspect <img> --format '{{json .Config.Labels}}'` | SBOM có gói Java và gói OS; đủ nhãn OCI ở checklist |
-| RSS so với limit | `kubectl top pod`, `jcmd 1 VM.native_memory summary` (khi bật `-XX:NativeMemoryTracking=summary`) | RSS đỉnh dưới 90% memory limit khi chạy tải |
+| RSS so với limit | `kubectl top pod`, `jcmd 1 VM.native_memory summary` (khi bật `-XX:NativeMemoryTracking=summary`). Image JRE không có `jcmd`: dựng pod bản sao có cờ NMT, đọc bằng ephemeral container JDK cùng UID (`kubectl debug --target=app --profile=restricted`), cách làm ở [bản ghi G0 mục 12](../experiments/2026-11-g0.md#12-đóng-g0-cổng-ra-ram-toàn-cụm-rss-của-hello) | RSS đỉnh dưới 90% memory limit khi chạy tải |
+
+Dòng "RSS so với limit" đạt ngày 2026-11-28 (G0-34, `hello`, Temurin 25.0.5, Spring Boot 4.2.0, `MaxRAMPercentage=60`): k6 50 req/s trong 240 s, 0 lỗi; RSS đỉnh 303 MiB = 59% của 512 Mi; NMT committed 247 MB, heap committed 76 trên trần 308 MiB. Số đo ở [bản ghi G0 mục 12](../experiments/2026-11-g0.md#12-đóng-g0-cổng-ra-ram-toàn-cụm-rss-của-hello).
 
 ## Nguồn
 

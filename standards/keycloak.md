@@ -119,7 +119,7 @@ Ghi vào `docs/experiments/` kèm ngày chạy.
 
 Đạt ngày 2026-11-27 (ticket G0-10, [bản ghi](../experiments/2026-11-g0-10-keycloak.md)): "Keycloak chạy chế độ production" (phần image tùy biến: G1), "Đường dẫn bị chặn", "Giả `X-Forwarded-For`", "Health và metric". "Issuer đúng" mới đạt phần discovery; so với `issuer-uri` của service thì kiểm ở ticket 29. "Resource server": ticket 29.
 
-Đạt ngày 2026-11-27 (ticket G0-29, [ticket](../.scratch/g0-platform/issues/29-hello-jwt.md) bước 5, 6, 6b): "Issuer đúng" (discovery `issuer` và `SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUERURI` của `hello` đều là `https://auth.lab.internal/realms/commerce-hub`; token thật của `smoke-test` → 201), "Resource server" (sáu case token xấu → 401 trong test tự động). "Tài nguyên" (k6): ticket 34, ghi bàn giao trong ticket đó. "BR-07": G1. "Re-encrypt": G7.
+Đạt ngày 2026-11-27 (ticket G0-29, [ticket](../.scratch/g0-platform/issues/29-hello-jwt.md) bước 5, 6, 6b): "Issuer đúng" (discovery `issuer` và `SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUERURI` của `hello` đều là `https://auth.lab.internal/realms/commerce-hub`; token thật của `smoke-test` → 201), "Resource server" (sáu case token xấu → 401 trong test tự động). "Tài nguyên" (k6): chưa đo ở ticket 34 (2026-11-28), đề xuất sang G1 cùng luồng đăng nhập F1.1b (chờ chủ repo duyệt). Đăng nhập mật khẩu cần luồng trình duyệt hoặc user thử có mật khẩu; client credentials không băm mật khẩu nên không đại diện được. Lúc rảnh (G0-34): `keycloak-0` 709 Mi working set, RSS 691 MiB trên limit 1 536 Mi; operator 298/450 Mi. "BR-07": G1. "Re-encrypt": G7.
 
 | Kiểm tra | Lệnh / cách đo | Đạt khi |
 |---|---|---|

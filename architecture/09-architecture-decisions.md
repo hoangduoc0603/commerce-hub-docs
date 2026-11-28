@@ -25,6 +25,7 @@ Mỗi ADR ghi một quyết định khó đảo ngược, có trade-off thật. 
 | [0017](../adr/0017-images-and-charts-on-ghcr.md) | Image và chart OCI trên GHCR, CI không vào lab | Chi phí vận hành, trọng tâm học |
 | [0018](../adr/0018-self-contained-services-no-shared-library-yet.md) | Service là project Spring Initializr tự chứa; chưa có thư viện dùng chung, layout hexagonal là quy ước | Trọng tâm học, đơn giản |
 | [0019](../adr/0019-no-contracts-repo.md) | Bỏ repo `contracts`: REST code-first, event JSON không schema registry, không kiểm tương thích giữa service | Trọng tâm học, đơn giản |
+| [0020](../adr/0020-migrations-run-as-argocd-presync-job.md) | Migration DB chạy bằng Job hook `PreSync` của Argo CD, cùng image của bản sắp deploy; pod runtime không migrate, chỉ có quyền DML | Đúng đắn khi deploy, tách quyền |
 
 ## 9.2 Quyết định không có ADR
 
@@ -45,4 +46,10 @@ Các quyết định sau đổi lại được mà không tốn nhiều công, n
 
 ## 9.3 Còn mở ở G0–G1
 
-Không còn. Mọi ticket của [map](../.scratch/architecture-g0-g1/map.md) đã chốt ngày 2026-11-13. Ba câu hỏi mở ở [SRS chương 9](../requirements/srs.md#9-giả-định-và-câu-hỏi-mở) thuộc G3–G5, quyết định khi tới giai đoạn đó.
+Mọi ticket của [map](../.scratch/architecture-g0-g1/map.md) đã chốt ngày 2026-11-13. Ba câu hỏi mở ở [SRS chương 9](../requirements/srs.md#9-giả-định-và-câu-hỏi-mở) thuộc G3–G5, quyết định khi tới giai đoạn đó.
+
+Mở lại sau khi đóng G0 (2026-11-29, ticket [G0-34](../.scratch/g0-platform/issues/34-g0-close-adr-0004-gate.md)):
+
+| Câu hỏi | Vì sao chưa chốt | Chốt khi |
+|---|---|---|
+| Giữ hay sửa [ADR-0004](../adr/0004-single-instance-by-default-on-homelab.md) | Bản đo G0 cho thấy hạ tầng cộng phần dự kiến của G1 thiếu khoảng 2,3 GiB theo working set, vượt ngưỡng 1 GiB của ADR ([bản ghi G0 mục 12](../experiments/2026-11-g0.md#12-đóng-g0-cổng-ra-ram-toàn-cụm-rss-của-hello)); bản đo chưa có Kafka | Đầu G1, khi Kafka lên (ticket 15), trước khi dựng broker |
