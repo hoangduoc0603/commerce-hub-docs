@@ -18,7 +18,7 @@ Spec: [G0](../spec.md)
 - [x] `docker compose up` rồi `./gradlew bootRun --args='--spring.profiles.active=local'`: tạo và đọc lời chào bằng token lấy từ Keycloak local. Thêm bước `local,migrate` trước runtime theo ADR-0020 (Ghi chú thực hiện).
 - [x] Bật profile `obs`: trace của `hello` hiện trên Grafana local; tắt thì `hello` vẫn chạy (exporter `none`).
 - [x] Realm local giống realm lab vì đọc cùng YAML.
-- [x] Job so tag đỏ khi cố ý đổi minor của PostgreSQL trong compose. Chạy script của job trên máy; lần chạy trên GitHub Actions chờ push `platform`.
+- [x] Job so tag đỏ khi cố ý đổi minor của PostgreSQL trong compose. Đỏ đã thử bằng script trên máy; job trên GitHub Actions chạy xanh với bản thật ([run 46174316959](https://github.com/hoangduoc0603/commerce-hub-platform/actions/runs/46174316959)).
 - [x] Đo RAM của compose (và compose cộng `hello`) trên Mac, ghi vào bản ghi thí nghiệm.
 - [x] `docker compose down -v` reset sạch (lệnh đầy đủ có `--profile obs`).
 
@@ -71,7 +71,7 @@ Giữ nguyên, có lý do:
 - `application-local.yaml` nằm trong `src/main/resources` nên vào jar: chỉ chứa mật khẩu dev của compose, không phải secret thật; profile không bật trên lab.
 - Cổng 1xxxx, dòng `host all postgres` trong `pg_hba`, kiểm thêm PgBouncer và keycloak-config-cli: lý do ghi tại chỗ.
 
-Còn mở: lần chạy đầu của `compose-image-drift` trên GitHub Actions sau khi push `platform`.
+Lần chạy đầu của `compose-image-drift` trên GitHub Actions (chạy tay sau khi push `platform` `5bd7895`): [run 46174316959](https://github.com/hoangduoc0603/commerce-hub-platform/actions/runs/46174316959), xanh, yq 4.54.3 của runner, bốn dòng `ok`, Kafka bỏ qua.
 
 ## Bài học
 
