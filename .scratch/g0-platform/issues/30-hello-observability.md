@@ -1,6 +1,6 @@
 # 30: `hello` có trace, log, metric và dashboard
 
-Status: ready-for-human
+Status: resolved
 Blocked by: 14, 27
 Repos: services/hello, platform, gitops, docs
 Spec: [G0](../spec.md)
@@ -81,5 +81,29 @@ Bước 1–5 chủ repo giao Claude làm hộ từ bước 2; bước 6–11 Cl
 - **Bước 9:** rule `ServiceSeriesBudgetExceeded` có trong `/api/v1/rules`, health `ok`; `count({workspace_id!=""})`, `count({order_id!=""})`, `count({trace_id!=""})` rỗng.
 - **Bước 10:** lần mở đầu tiên ngay sau khi sidecar nạp dashboard, Grafana 13.3.2 vẽ các row trống; tải lại trang thì đủ panel. Panel độ trễ có chấm exemplar.
 - **Cảnh báo Dependabot có từ trước (2026-11-26):** `io.opentelemetry:opentelemetry-api` 1.62.0 (BOM Boot 4.1.2) dính lỗi CPU bậc hai khi parse `tracestate` W3C, sửa ở 1.67.0. Không do ticket này gây ra, nhưng từ nay `hello` nhận header trace từ ngoài; xử lý khi nâng Boot hoặc ghim BOM OTel.
-- **Bước 11:** [bản ghi](../../../experiments/2026-11-g0-30-tracing-cost.md). 50 request/s, cùng pod, xen kẽ cờ `traceparent` `01` và `00` (tương đương probability 1.0 và 0.0 với request gốc, không phải deploy lại): p99 ≈ 13,4 ms và ≈ 13,0 ms, CPU 0,07 và 0,06–0,07 core, nằm trong nhiễu; giữ sampling 100%. k6 2.4.0 tin root lab qua Keychain, không cần `--insecure-skip-tls-verify`.
+- **Bước 11:** [bản ghi](../../../experiments/2026-11-g0-30-tracing-cost.md). 50 request/s, cùng pod, xen kẽ cờ `traceparent` `01` và `00` (tương đương probability 1.0 và 0.0 với request gốc, không phải deploy lại). Lần đầu (warmup 60 s, thứ tự 01→00): p99 13,7/13,1 ms so với 12,9/13,2 ms; CPU lượt a1 0,14 core, các lượt sau 0,06–0,07. Lần hai sau review (warmup 120 s, thứ tự 00→01): p99 13,9/12,9 ms so với 13,0/13,9 ms, CPU 0,05–0,06 ở cả hai, nên 0,14 của a1 là JIT chưa ấm. Chênh nằm trong nhiễu; giữ sampling 100%. k6 2.4.0 tin root lab qua Keychain, không cần `--insecure-skip-tls-verify`.
+- **Endpoint OTLP:** mô tả ticket ghi "Chart gửi OTLP tới Collector", nhưng endpoint nằm ở `env` của values từng service (`MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_ENDPOINT`), không trong chart, như lộ trình bước 7. Lý do: chart dùng chung không biết runtime (biến Spring); `OTEL_EXPORTER_OTLP_*` thì đè cấu hình tắt export (bẫy G0-28). Hệ quả: service G1 phải chép biến này, thiếu thì span không đi đâu mà không có log; ghi ở `helm-chart.md` mục Observability.
+
+## Kết quả review (2026-11-29)
+
+Code-review hai trục (chuẩn, ticket) trên `hello` `0b969eb..`, `platform` `509560f..`, `gitops` `4e7a41f..`. Test các repo đã chạm: `hello` `./gradlew clean test` 66 test xanh; chart `app` lint và kubeconform 3 biến thể, CI `chart` xanh; values lab render với chart 0.4.0 qua kubeconform; `kubectl kustomize infra/kube-prometheus-stack` được.
+
+- Đã sửa (`hello` 135bd0b, `platform` 5892b1d, `gitops` ed608a9, docs cùng commit đóng ticket):
+  - Tên test mang mã yêu cầu như CLAUDE.md quy định: `N12_…`, và `N12_N11_greetingLogLineCarriesTraceIdButNotName` tách khỏi test span JDBC (một test một lý do); helper `createGreeting` thay đoạn `RestTestClient` lặp.
+  - Comment sai: sampling trỏ "k6 đo 1.0 với 0.0" (thật ra đo bằng cờ `traceparent`), class test ghi `/greetings`, script k6 trỏ mục "Kiểm chứng" không có thật, README schema ghi hai bản PyYAML trong một câu.
+  - Rủi ro `namespaceSelector` chéo namespace thành mục **Hoãn tới G7** trong `observability.md`, không chỉ nằm trong comment template.
+  - Alert ghi rõ "sample mỗi lần scrape" chỉ xấp xỉ số series.
+  - `helm-chart.md`: mục Observability của chart 0.4.0, danh sách biến do chart sở hữu có thêm `OTEL_RESOURCE_ATTRIBUTES`.
+  - Đo k6 lần hai theo thứ tự đảo (bước 11 ở trên).
+- Giữ, có lý do:
+  - Danh sách biến do chart sở hữu viết inline trong `_pod.tpl` (review gợi ý helper riêng): ba tên, một chỗ dùng; tách helper khi có chỗ dùng thứ hai.
+  - Lớp che PII ở tầng logging (`observability.md`): `hello` không có dữ liệu người mua, chỉ không ghi `name`; làm ở G1, ghi trong `observability.md`.
+  - `service_namespace` trên Loki là `hello` (Collector suy từ pod) khác `commerce-hub` của trace: link trace ↔ log lọc theo `k8s_namespace_name` nên vẫn đúng. Sửa ở Collector (đặt `service.namespace` theo nhãn `app.kubernetes.io/part-of`) khi G1 có service thứ hai, chuyển cho ticket đầu G1 có service mới.
+
+## Bài học
+
+- Một Observation của Micrometer cho cả metric lẫn span, nhưng từng mảnh phải bật riêng và mỗi mảnh có bẫy im lặng: endpoint không expose thì 401 (không phải 404) vì rơi xuống `authenticated()`; test Boot tắt export metric; không có endpoint OTLP thì không exporter, không log; exemplar chỉ có ở OpenMetrics; `percentiles-histogram` khớp theo tiền tố. Test đỏ trước cho từng mảnh là cách duy nhất thấy chúng, và Collector giả (`HttpServer` của JDK) kiểm được byte thật đi ra mà không cần container.
+- Hai lỗi chỉ lộ khi chạy thật: starter test của OTel tắt propagation trong mọi test (đã thấy vì test `traceparent` cũ đỏ), và thư viện span JDBC mở pool Hikari lúc khởi động làm Job migrate hết kết nối (Mac thắng cuộc đua, lab thua 3/3). Bài học: thêm thư viện "chỉ quan sát" vẫn đổi hành vi runtime; test bất biến (pool chưa chạy) thay cho chờ lỗi ngẫu nhiên.
+- Đo chi phí bằng một biến duy nhất trên cùng pod, xen kẽ và đảo thứ tự; lượt lệch phải được đo lại chứ không giải thích suông (CPU 0,14 của lượt đầu là JIT, xác nhận bằng lần đo thứ hai).
+- Câu chuyện phỏng vấn: "Tôi cần mọi `traceId` trả cho client đều mở được trên Tempo. Tôi bật sampling 100%, span HTTP và JDBC theo semconv, log JSON mang `traceId`, histogram có exemplar; từ một dòng log hay một chấm p99 là mở được trace có câu SQL. Lúc deploy, Job migrate chết với `too many connections`: thư viện tracing JDBC mở pool lúc khởi động. Tôi tái hiện bằng test kiểm pool chưa chạy, sửa bằng tên pool cố định. Đo k6 50 req/s xen kẽ sample và không sample: p99 13,0–13,9 ms ở cả hai, CPU 0,05–0,07 core, nên giữ 100%."
 
