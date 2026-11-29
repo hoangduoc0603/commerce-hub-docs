@@ -5,6 +5,8 @@ Status: resolved
 Blocked by: 05
 Map: [Kiến trúc G0–G1](../map.md)
 
+Ghi chú 2026-11-29: [SRS 1.5](../../../requirements/srs.md) bỏ xác minh email và quên mật khẩu qua email. Quyết định 8 (xác minh email qua `kc_action=VERIFY_EMAIL`, banner gửi lại, refresh khi `email_verified=false`) không còn hiệu lực: realm để `verifyEmail: false` và không gửi email. Đổi mật khẩu (F1.1b) đi qua `kc_action=UPDATE_PASSWORD`. Ở quyết định 6, cookie vẫn là Lax; ở G1 không còn link email nào dẫn về app. Phần còn lại, gồm BFF, bảng phiên, backchannel logout, giữ nguyên ([ADR-0011](../../../adr/0011-nextjs-bff-with-server-side-session.md), ghi chú 2026-11-29). Nội dung dưới đây là bản ghi lúc chốt.
+
 ## Question
 
 Next.js gọi gateway trực tiếp từ trình duyệt hay đi qua BFF (route handler của Next.js)? Token OIDC lưu ở đâu (cookie httpOnly phía BFF hay bộ nhớ trình duyệt), refresh thế nào. Ảnh hưởng tới SSE ở G2 và CORS ở gateway.

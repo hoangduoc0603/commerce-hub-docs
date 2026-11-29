@@ -5,6 +5,18 @@ Status: resolved
 Blocked by: 01, 02
 Map: [Kiến trúc G0–G1](../map.md)
 
+Ghi chú 2026-11-29: [SRS 1.5](../../../requirements/srs.md) bỏ xác minh email và quên mật khẩu qua email, Keycloak không gửi email (chủ repo chốt sau [G0-34](../../g0-platform/issues/34-g0-close-adr-0004-gate.md)). Các phần sau của ticket không còn hiệu lực:
+- Bảng chia việc: Keycloak không còn "xác minh email".
+- Quyết định 8: tạo Workspace không kiểm `email_verified`. Claim vẫn có trong token (luôn `false`) nhưng không service nào dựa vào nó.
+- Quyết định 10: realm không khai SMTP, không có Mailpit. Email chỉ còn ở thông báo F10.1a của `notification` (G2).
+- Quyết định 11: không có link xác minh.
+- Quyết định 15: không còn đặt lại mật khẩu; F1.1b là đổi mật khẩu khi đang đăng nhập qua `kc_action=UPDATE_PASSWORD`, theme vẫn ép ô `logout-sessions` bật và ẩn ([keycloak.md](../../../standards/keycloak.md)). Quên mật khẩu do Platform Admin đặt mật khẩu tạm.
+- "Để cho ticket khác": bỏ "refresh token sau khi xác minh email". Hai cách cố định email khi mời không dùng nữa: F1.1d là link có token bí mật, dùng một lần, hệ thống không gửi email; Account chấp nhận không cần email trùng.
+
+Ghi chú 2026-11-15 ([ADR-0018](../../../adr/0018-self-contained-services-no-shared-library-yet.md)): `libs/workspace-access` không còn là thư viện chung. Bản sao Member và `MemberContext` viết trong service; ADR-0018 xét lại (chép hay tách thư viện) khi service thứ hai ở G1 cần đúng đoạn code đó.
+
+Phần còn lại giữ nguyên. Nội dung dưới đây là bản ghi lúc chốt.
+
 ## Question
 
 Keycloak, gateway và service `workspace` chia việc thế nào cho F1.1a–c, F1.2a–b?

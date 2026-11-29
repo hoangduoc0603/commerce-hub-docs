@@ -5,6 +5,8 @@ Status: resolved
 Blocked by: 03, 05
 Map: [Kiến trúc G0–G1](../map.md)
 
+Ghi chú 2026-11-15 ([ADR-0018](../../../adr/0018-self-contained-services-no-shared-library-yet.md)): `libs/workspace-access` và artifact test-fixtures của nó không còn là thư viện chung. Hook RLS, `ScopedValue` và test catalog viết trong service đầu tiên có bảng theo Workspace ở G1; ADR-0018 xét lại khi service thứ hai cần đúng đoạn code đó. Quyết định cô lập bên dưới giữ nguyên. Nội dung dưới đây là bản ghi lúc chốt.
+
 ## Question
 
 Với shared schema + cột `workspace_id` (C8), N11 được bảo đảm thế nào?
