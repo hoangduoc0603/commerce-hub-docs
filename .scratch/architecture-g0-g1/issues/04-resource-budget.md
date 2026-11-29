@@ -23,7 +23,7 @@ Thay bảng "Ngân sách G0–G1 đã chốt" bên dưới (giữ lại làm l�
 | Cụm | Working set 4 114: apiserver 2 148 (đỉnh 2 613), etcd, controller-manager, scheduler (static pod trên `k8s-cp`, khai memory request 2 560 + 256 + 192 + 64 Mi từ 2026-11-29); Calico, CoreDNS, kube-proxy, MetalLB, metrics-server, local-path | 3 118 | 4 114 |
 | GitOps, bảo mật | Argo CD: application-controller **1 024**, repo-server 256, server 128, redis 64, applicationset 64. Sealed Secrets **32**; cert-manager controller 64, webhook 64, cainjector **32**; Drain Cleaner 64 (cùng Kafka) | 1 344 | 1 792 |
 | Cửa vào | Envoy Gateway **192**, Envoy 128, shutdown-manager 32, trust-manager 64 | 480 | 416 |
-| Kafka | 3 broker × 1 024 (heap 512m); Strimzi operator 384; Entity Operator topic 256 + user 256. Đo lại sau ticket 15 | 3 968 | 3 968 |
+| Kafka | 3 broker × 1 024 (heap 512m); Strimzi operator 384; Entity Operator topic 256 + user 256. **Đo 2026-11-29 (G1-01):** không bật User Operator nên 3 712; đỉnh broker 950 dưới perf, operator 256, Topic Operator 157 ([bản ghi G1 mục 1](../../../experiments/2026-11-g1.md#1-kafka-trên-lab-độ-bền-acksall-min-isr-ram-sau-kafka)) | 3 968 | 3 968 |
 | Schema Registry | Apicurio bỏ ([ADR-0019](../../../adr/0019-no-contracts-repo.md)) | 896 | 0 |
 | PostgreSQL | `pg-main` 1 024 (`shared_buffers` 256 MB); CNPG operator **128**; Pooler 64. Barman (sidecar 128, plugin 64) đi cùng backup ở G7 | 1 480 | 1 216 |
 | Keycloak | 1 instance **1 152**; operator 450 | 1 986 | 1 602 |
