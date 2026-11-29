@@ -10,10 +10,10 @@ Thành phần sở hữu đã chốt cho G0–G1 ở phase thiết kế: mỗi s
 
 | Yêu cầu | Sở hữu | Giai đoạn | NFR / SIM | Kỹ thuật trọng tâm | Thiết kế | Test | Trạng thái |
 |---|---|---|---|---|---|---|---|
-| F1.1a Đăng ký, xác minh | workspace, Keycloak | 1 | N11 | OIDC; G1 Keycloak gửi email trực tiếp, hàng đợi email có retry (C3) sang G2 cùng notification | | | Chưa làm |
-| F1.1b Đăng nhập, quên mật khẩu | Keycloak | 1 | | OIDC, chống brute force | | | Chưa làm |
+| F1.1a Đăng ký | workspace, Keycloak | 1 | N11 | OIDC. Không xác minh email, Keycloak không gửi email (SRS 1.5) | | | Chưa làm |
+| F1.1b Đăng nhập, đổi mật khẩu | Keycloak, seller-web | 1 | | OIDC, chống brute force, đổi mật khẩu đăng xuất phiên khác (backchannel logout) | | | Chưa làm |
 | F1.1c Tạo và chuyển Workspace | workspace, gateway | 1 | N11 | Multi-tenancy, RLS | | | Chưa làm |
-| F1.1d Mời Member | workspace, notification | 2 | | Token mời, email | | | Chưa làm |
+| F1.1d Mời Member | workspace | 2 | | Token mời dùng một lần trong link, không gửi email (SRS 1.5) | | | Chưa làm |
 | F1.1e Xóa Workspace, Account | workspace, mọi service | 4 | N14 | Xóa phân tán theo event | | | Chưa làm |
 | F1.2a–b Vai trò, phạm vi | workspace, mọi service | 1 | | Phân quyền theo phạm vi; Member nhân bản qua Kafka ([ADR-0008](../adr/0008-keycloak-authn-only-members-replicated-via-kafka.md)). G1 chỉ có Owner qua giao diện, Member khác tạo bằng fixture của test (lời mời ở G2) | | | Chưa làm |
 | F1.2c Thu hồi quyền ngay | gateway, notification | 3 | | Thu hồi JWT, đóng SSE | | | Chưa làm |
@@ -73,5 +73,6 @@ Thành phần sở hữu đã chốt cho G0–G1 ở phase thiết kế: mỗi s
 
 - `carrier-sim` và đơn tự vận chuyển chuyển sang P1 (F6.2), nên giai đoạn 4 chỉ làm giao hàng qua sàn.
 - Giai đoạn 1 đã có giữ tồn (F4.2a) và sổ cái (F4.3a). Lý do: chúng là nền cho mọi luồng sau, và cần có sớm để đo Oversell.
-- **(2026-11-29)** Giai đoạn 0 xong ([G0-34](../.scratch/g0-platform/issues/34-g0-close-adr-0004-gate.md)). Quyết định giữ hay sửa [ADR-0004](../adr/0004-single-instance-by-default-on-homelab.md) theo bản đo RAM của G0 dời tới đầu giai đoạn 1, khi Kafka lên. Tải đăng nhập Keycloak và RAM của Mailpit chưa đo, đề xuất chuyển sang giai đoạn 1 cùng F1.1a, F1.1b (chờ chủ repo duyệt).
+- **(2026-11-29)** Keycloak không gửi email (SRS 1.5): bỏ xác minh email (F1.1a) và quên mật khẩu (F1.1b, thay bằng đổi mật khẩu); lời mời (F1.1d) chấp nhận bằng link có token bí mật, không cần `notification`. Mailpit không cài. Email chỉ còn ở thông báo F10.1a (giai đoạn 2, C3); cách gửi chốt ở spec G2.
+- **(2026-11-29)** Giai đoạn 0 xong ([G0-34](../.scratch/g0-platform/issues/34-g0-close-adr-0004-gate.md)). Quyết định giữ hay sửa [ADR-0004](../adr/0004-single-instance-by-default-on-homelab.md) theo bản đo RAM của G0 dời tới đầu giai đoạn 1, khi Kafka lên. Tải đăng nhập Keycloak và RAM của Mailpit không đo (`wontfix`, chủ repo chốt 2026-11-29): không gắn case backend nào.
 - **(2026-11-15)** Phần hạ tầng sâu của giai đoạn 0 xếp sang giai đoạn 7, gồm cả backup `pg-main` (N10 phần archive WAL và base backup). Danh sách ở [spec G0](../.scratch/g0-platform/spec.md) mục "Sửa phạm vi 2026-11-15". N9, N10, N15 vẫn đo ở giai đoạn 7 như bảng mục 2.

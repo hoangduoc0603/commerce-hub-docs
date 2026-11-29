@@ -1,6 +1,6 @@
 # commerce-hub: Domain model (mức khái niệm)
 
-- Phiên bản: 1.2, ngày 2026-11-13 (1.2: một OrderLine cho mỗi (Order, Listing), trạng thái canonical của Listing, ID tất định theo [ADR-0009](../adr/0009-deterministic-ids-for-marketplace-entities.md); 1.1: OrderInventoryState và ranh giới nhất quán của inventory, theo [ADR-0007](../adr/0007-stock-balance-plus-ledger-in-one-transaction.md))
+- Phiên bản: 1.3, ngày 2026-11-29 (1.3: Account bỏ trạng thái xác minh, Invitation giữ băm token của link mời, theo SRS 1.5; 1.2: một OrderLine cho mỗi (Order, Listing), trạng thái canonical của Listing, ID tất định theo [ADR-0009](../adr/0009-deterministic-ids-for-marketplace-entities.md); 1.1: OrderInventoryState và ranh giới nhất quán của inventory, theo [ADR-0007](../adr/0007-stock-balance-plus-ledger-in-one-transaction.md))
 - Phạm vi: P0. Tên thực thể theo [GLOSSARY.md](../GLOSSARY.md). Quy tắc theo mã BR trong [SRS](srs.md).
 
 Tài liệu này mô tả **khái niệm và quan hệ**, chưa phải schema. Kiểu dữ liệu, bảng và index được quyết định ở phase thiết kế, trong từng service.
@@ -49,11 +49,11 @@ Ranh giới context đi theo [B1](../requirements-and-techniques.md#b1-bounded-c
 
 | Thực thể | Thuộc tính chính | Bất biến |
 |---|---|---|
-| **Account** | email (đã chuẩn hóa), trạng thái xác minh, thời điểm và phiên bản đồng ý chính sách | Email duy nhất (BR-01) |
+| **Account** | email (đã chuẩn hóa), thời điểm và phiên bản đồng ý chính sách | Email duy nhất (BR-01) |
 | **Workspace** | tên, Owner, trạng thái (`Active`, `Locked`, `Deleted` kèm thời điểm xóa), hạn mức | Có đúng một Owner, không đổi được. Owner tối đa 5 Workspace (BR-03) |
 | **Member** | Account, Workspace | Mỗi cặp (Account, Workspace) có tối đa một Member |
 | **RoleAssignment** | vai trò, phạm vi (mọi Shop / danh sách Shop; mọi Warehouse / danh sách Warehouse) | Vai trò Owner chỉ gán cho người tạo Workspace |
-| **Invitation** | email, vai trò và phạm vi, hạn dùng, trạng thái | Mỗi (Workspace, email) có tối đa một lời mời đang mở |
+| **Invitation** | email (để hiển thị), vai trò và phạm vi, băm của token trong link mời, hạn dùng, trạng thái | Mỗi (Workspace, email) có tối đa một lời mời đang mở. Token dùng một lần (SRS F1.1d) |
 
 ### Channel (kết nối sàn)
 

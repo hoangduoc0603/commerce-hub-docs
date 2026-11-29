@@ -28,4 +28,5 @@ Có ba lý do. RFC 10017 xếp BFF an toàn nhất cho ứng dụng chứa dữ 
 - **CSRF** được chặn bằng `SameSite=Lax` cộng kiểm `Sec-Fetch-Site`/`Origin` ở mọi `/api/*`. Không dùng Strict vì Strict làm mất phiên khi người dùng bấm link từ email.
 - **Backchannel logout đi trong cụm**: Keycloak gọi Service `seller-web`, không đi đường public. Client bật *Backchannel logout session required*, tắt front channel logout.
 - **SSE ở Giai đoạn 2 đi qua BFF**: BFF tự đóng stream khi access token hết hạn và `EventSource` nối lại. Độ trễ thu hồi phiên của một Account vì thế có giới hạn trên là 5 phút. Gỡ Member vẫn đóng trong 5 giây ở service (BR-07).
+- **(2026-11-29)** SRS 1.5 bỏ xác minh email, nên lý do "refresh ngay sau khi xác minh email (F1.1a)" không còn. Quyết định giữ nguyên: hai lý do kia vẫn đứng, và backchannel logout vẫn cần cho AC của F1.1b (đổi mật khẩu đăng xuất phiên khác). Đổi mật khẩu đi qua `kc_action=UPDATE_PASSWORD`.
 - Muốn có API công khai cho bên thứ ba thì phải mở thêm một đường vào gateway (HTTPRoute, CORS hoặc token riêng). Đó là một quyết định mới, không phải bật một cờ.

@@ -35,7 +35,7 @@ Quyết định: [ADR-0008](../adr/0008-keycloak-authn-only-members-replicated-v
 
 | Việc | Ở đâu |
 |---|---|
-| Mật khẩu, xác minh email, phiên, khóa đăng nhập (F1.1a–b, BR-02) | Keycloak, một realm `commerce-hub`. Token chỉ mang `sub`, email, `email_verified` |
+| Mật khẩu, đổi mật khẩu, phiên, khóa đăng nhập (F1.1a–b, BR-02) | Keycloak, một realm `commerce-hub`, không gửi email (SRS 1.5). Token chỉ mang `sub`, email |
 | Account trong hệ thống | `workspace`, tạo JIT ở lần gọi `GET /me` đầu tiên |
 | Workspace, Member, Role, Scope | `workspace`, phát trạng thái đầy đủ lên `workspace.members` (compact, gỡ Member là tombstone) |
 | Workspace đang làm việc | Header `X-Workspace-Id` mỗi request. Chuyển Workspace không đổi token |
@@ -46,8 +46,8 @@ Quyết định: [ADR-0008](../adr/0008-keycloak-authn-only-members-replicated-v
 - **Scope (F1.2b)**: truy vấn danh sách lọc theo `shop_id ∈ Scope` (Warehouse với Role Kho). Member giữ nhiều Role thì được hợp quyền.
 - **Không fail-open**: Kafka không tới được thì pod không ready. Thư viện không gọi `workspace` khi không thấy Member.
 - **Gọi giữa service** (chỉ F3.3c ở G1): token client credentials của bên gọi kèm `X-Workspace-Id`. Bên nhận chấp nhận Workspace từ service account trong danh sách cho phép, không kiểm Member, không chuyển tiếp token người dùng. Bút toán ghi người thực hiện là service account, kèm `onBehalfOf` là Member đã chạy job.
-- **Tạo Workspace cần claim `email_verified`**. Verify email của realm tắt để không chặn đăng nhập; BFF dùng `kc_action=VERIFY_EMAIL` ([ADR-0011](../adr/0011-nextjs-bff-with-server-side-session.md)).
-- **Đặt lại mật khẩu đăng xuất mọi phiên khác** nhờ backchannel logout tới BFF (AC của F1.1b).
+- **Không xác minh email** (SRS 1.5): tạo Workspace không cần claim `email_verified`. Vì email không chứng minh sở hữu hộp thư, lời mời (F1.1d, G2) chấp nhận bằng link có token bí mật dùng một lần, không so email.
+- **Đổi mật khẩu đăng xuất mọi phiên khác** nhờ backchannel logout tới BFF (AC của F1.1b). BFF mở `kc_action=UPDATE_PASSWORD`.
 
 ## 8.4 Phiên trình duyệt (BFF)
 

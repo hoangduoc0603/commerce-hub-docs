@@ -72,7 +72,7 @@ Dựng nền tảng production-grade tối thiểu trên cụm home lab, rồi c
 27. Là người vận hành lab, tôi muốn Keycloak 26.8.2 chạy bằng Operator ở chế độ production với image build sẵn, DB riêng trên `pg-main`, để IdP đúng chuẩn ngay từ đầu.
 28. Là người vận hành lab, tôi muốn realm `commerce-hub` là YAML trong `gitops`, áp bằng keycloak-config-cli, chạy hai lần không đổi gì và ghi đè được sửa tay, để realm tái lập được.
 29. Là developer, tôi muốn có một client test dùng client credentials, có audience `commerce-hub-api`, để smoke test và k6 lấy được token hợp lệ mà không cần tài khoản người dùng cố định.
-30. Là người vận hành lab, tôi muốn Keycloak gửi email qua Mailpit trên `gw`, để luồng email của G1 kiểm được mà không gửi ra ngoài.
+30. ~~Là người vận hành lab, tôi muốn Keycloak gửi email qua Mailpit trên `gw`, để luồng email của G1 kiểm được mà không gửi ra ngoài.~~ (`wontfix` 2026-11-29: Keycloak không gửi email, SRS 1.5)
 31. Là người vận hành lab, tôi muốn Keycloak không tin `X-Forwarded-For` do client tự đặt, để chống brute force theo IP không bị qua mặt.
 
 ### Quan sát
@@ -156,7 +156,7 @@ Dựng nền tảng production-grade tối thiểu trên cụm home lab, rồi c
 
 81. Là người học, tôi muốn mỗi file `docs/standards/` liên quan có bảng bằng chứng đã điền số đo thật, ngày chạy, để chứng minh artifact đạt chuẩn chứ không chỉ chạy được.
 82. Là người học, tôi muốn thấy `hello` rollout (đổi image, restart, drain node) dưới tải k6 50 req/s mà 0 request lỗi khi tạm chạy 2 replica, và một lần đối chứng âm có lỗi, để biết cấu hình zero-downtime thật sự có tác dụng.
-83. Là người vận hành lab, tôi muốn `kubectl top` toàn cụm sau 24 giờ so với bảng ngân sách ADR-0004, kèm RAM của RustFS và Mailpit trên `gw`, để quyết định có phải sửa ADR-0004 trước G1 không.
+83. Là người vận hành lab, tôi muốn `kubectl top` toàn cụm sau 24 giờ so với bảng ngân sách ADR-0004, kèm RAM của RustFS ~~và Mailpit~~ trên `gw` (Mailpit `wontfix` 2026-11-29: Keycloak không gửi email, SRS 1.5), để quyết định có phải sửa ADR-0004 trước G1 không.
 84. Là người học, tôi muốn mọi điểm **chưa xác minh** thuộc G0 trong `docs/standards/` được thử và cập nhật thành đã xác minh hoặc lệch chuẩn có lý do, để G1 không dựa trên giả định.
 85. Là người đọc tài liệu, tôi muốn arc42 có mục 7 (deployment view) mô tả cụm, namespace, cửa vào và `gw`, để có một chỗ nhìn được toàn bộ triển khai.
 86. Là người vận hành lab, tôi muốn runbook cho bootstrap cụm, sao lưu và khôi phục khóa sealing, và thêm một service mới, để làm lại được mà không cần nhớ.
@@ -206,7 +206,7 @@ Chốt 2026-11-15 với chủ repo. Đây là nơi duy nhất ghi thứ tự; ti
 - **Mục tiêu là code hệ thống.** Dựng khung `hello`, đưa lên lab sớm, rồi thêm code dần; mỗi tính năng đi qua đường deploy đã chạy, nên lỗi tích hợp lộ ra khi `hello` còn ít thứ để hỏng.
 - **Hạ tầng làm khi code cần tới**: mỗi ticket hạ tầng đứng ngay trước ticket code dùng nó.
 
-Đã xong: 01–08, 10, 11 (tiêu chí email tới Mailpit bỏ qua, chuyển sang 34, đề xuất sang G1), 13, 14, 17, 18 (`service-kit`, thôi dùng từ 2026-11-15), 21–24, 26–30, 32, 34 (sửa 2026-11-29 theo `Status:` của từng ticket). **G0 đóng ngày 2026-11-29** (ticket 34, [bản ghi G0 mục 12](../../experiments/2026-11-g0.md#12-đóng-g0-cổng-ra-ram-toàn-cụm-rss-của-hello)): cổng ra đạt; quyết định giữ hay sửa ADR-0004 dời tới đầu G1. Hoãn: 09, 12, 31, 33 (G7); 15, 25 (G1). Bỏ (`wontfix`, 2026-11-24, [ADR-0019](../../adr/0019-no-contracts-repo.md)): 16, 19, 20.
+Đã xong: 01–08, 10, 11 (tiêu chí email tới Mailpit bỏ, `wontfix` 2026-11-29), 13, 14, 17, 18 (`service-kit`, thôi dùng từ 2026-11-15), 21–24, 26–30, 32, 34 (sửa 2026-11-29 theo `Status:` của từng ticket). **G0 đóng ngày 2026-11-29** (ticket 34, [bản ghi G0 mục 12](../../experiments/2026-11-g0.md#12-đóng-g0-cổng-ra-ram-toàn-cụm-rss-của-hello)): cổng ra đạt; quyết định giữ hay sửa ADR-0004 dời tới đầu G1. Hoãn: 09, 12, 31, 33 (G7); 15, 25 (G1). Bỏ (`wontfix`, 2026-11-24, [ADR-0019](../../adr/0019-no-contracts-repo.md)): 16, 19, 20.
 
 | # | Ticket | `hello` có thêm gì | Chặn bởi |
 |---|---|---|---|
@@ -241,7 +241,7 @@ Keycloak (10, 11) phải đứng trước 29: sau 29, mọi route của `hello` 
 
 ### Cụm home lab (`platform`, runbook)
 
-- Dựng theo [homelab](../../../platform/docs/homelab-hyperv.md) mục 1–8: kubeadm 1.37, Calico (tắt Goldmane, Whisker), MetalLB (`10.20.0.200` cố định cho `edge`), local-path, metrics-server; VM `gw` với Tailscale subnet router, registry HTTP `10.20.0.5:5000`, dnsmasq cho `lab.internal`, RustFS cho backup, Mailpit v1.33.1 (systemd, `MemoryMax=128M`).
+- Dựng theo [homelab](../../../platform/docs/homelab-hyperv.md) mục 1–8: kubeadm 1.37, Calico (tắt Goldmane, Whisker), MetalLB (`10.20.0.200` cố định cho `edge`), local-path, metrics-server; VM `gw` với Tailscale subnet router, registry HTTP `10.20.0.5:5000`, dnsmasq cho `lab.internal`, RustFS cho backup, ~~Mailpit v1.33.1 (systemd, `MemoryMax=128M`)~~ (`wontfix` 2026-11-29: Keycloak không gửi email, SRS 1.5).
 - Ansible hóa các bước dựng VM nằm ngoài G0 (xem Out of Scope).
 
 ### `gitops`: bootstrap và cấu trúc
@@ -281,7 +281,7 @@ Keycloak (10, 11) phải đứng trước 29: sau 29, mọi route của `hello` 
 ### Keycloak
 
 - Keycloak Operator 26.8.2 (CR `v2beta1`), 1 instance, image build sẵn (chứa theme và `passwordBlacklist`), DB `keycloak` trên `pg-main`. Hostname `auth.lab.internal`, admin ở `kc-admin.lab.internal`. Re-encrypt từ Envoy tới 8443 bằng `BackendTLSPolicy` v1. Route công khai chỉ gồm `/realms/commerce-hub`, `/resources/`, `/.well-known/`.
-- Realm `commerce-hub` là YAML trong `gitops`, áp bằng Job keycloak-config-cli. SMTP trỏ Mailpit `10.20.0.5:1025`.
+- Realm `commerce-hub` là YAML trong `gitops`, áp bằng Job keycloak-config-cli. ~~SMTP trỏ Mailpit `10.20.0.5:1025`.~~ (`wontfix` 2026-11-29: Keycloak không gửi email, SRS 1.5)
 - Client ở G0: `argocd` (SSO cho Argo CD), `grafana` (SSO cho Grafana), và **(mới)** một client test confidential chỉ bật client credentials, có mapper Audience `commerce-hub-api`, dùng cho smoke test và k6. Secret của client test là SealedSecret trong cụm và là secret của repo `e2e`. Client của `seller-web`, `admin-web`, role `platform-admin` và theme đăng ký thuộc G1 (ticket 05, 07).
 - Một group admin trong realm map sang quyền admin của Argo CD và Grafana. Tài khoản admin của chủ repo tạo tay qua `kc-admin.` theo runbook. Realm-as-code không chứa user có mật khẩu.
 
@@ -419,7 +419,7 @@ Argo CD, cửa vào, PKI, PostgreSQL, Kafka, Keycloak, LGTM không có test tự
 - [cluster-entry.md](../../standards/cluster-entry.md): đủ cả bảng; "Trust ở JVM" và "Trust ở Node" kiểm bằng `hello` và một pod Node tạm thay cho `channel-connector` và `seller-web`.
 - [db-migration.md](../../standards/db-migration.md): chạy từ đầu, bất biến, PreSync chặn deploy, `lock_timeout`, tách quyền, owner đúng, ~~hai tầng N11 trong lib~~ (sang G1, sửa 2026-11-15). Phép đo khóa trên bảng 1 triệu hàng và rollback dưới tải để G1, khi có bảng thật.
 - [kafka.md](../../standards/kafka.md): cụm KRaft khỏe, không mất ghi khi mất một broker, min ISR, schema CI đỏ, RAM. Các dòng KIP-848, rebalance, DLT, ACL để G1.
-- [keycloak.md](../../standards/keycloak.md): production mode, issuer, đường dẫn bị chặn, giả `X-Forwarded-For`, re-encrypt, health và metric, realm idempotent, resource server (qua `hello`), refresh rotation, brute force, tài nguyên. Dòng BR-07 để G1.
+- [keycloak.md](../../standards/keycloak.md): production mode, issuer, đường dẫn bị chặn, giả `X-Forwarded-For`, re-encrypt, health và metric, realm idempotent, resource server (qua `hello`), refresh rotation, brute force, ~~tài nguyên~~ (tải đăng nhập k6: `wontfix` 2026-11-29, không gắn case backend nào). Dòng BR-07 để G1.
 - [observability.md](../../standards/observability.md): trace (phần G0), log nối trace, metric có histogram và exemplar, cardinality, chi phí tracing, tài nguyên LGTM. Header qua Kafka, PII, alert lag để G1–G2.
 - [container-image.md](../../standards/container-image.md), [ci-cd.md](../../standards/ci-cd.md): đủ cả bảng, đo trên `hello`.
 - [helm-chart.md](../../standards/helm-chart.md): đủ cả bảng.

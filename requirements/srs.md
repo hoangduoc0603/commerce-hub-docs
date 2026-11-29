@@ -1,7 +1,7 @@
 # commerce-hub: Đặc tả yêu cầu phần mềm (SRS)
 
-- Phiên bản: 1.4
-- Ngày: 2026-11-13 (1.4: thêm AS-10 về kéo Listing tăng dần của Shopee, ticket 17 của map kiến trúc G0–G1; 1.3: BR-17 Warehouse mặc định do inventory tạo khi lần đầu cần, F4.1b thêm lý do hệ thống "Lấy từ sàn", ticket 09 của map kiến trúc G0–G1; 1.2: F1.1a xác minh email bằng link, BR-02 viết theo cách đếm của Keycloak, ticket 05 của map kiến trúc G0–G1; 1.1: BR-19 với Master SKU chưa khai báo tồn, ticket 10 của map kiến trúc G0–G1)
+- Phiên bản: 1.5
+- Ngày: 2026-11-29 (1.5: bỏ xác minh email và quên mật khẩu qua email, thay bằng đổi mật khẩu khi đang đăng nhập; lời mời chấp nhận bằng link có token bí mật; Keycloak không gửi email, chủ repo chốt sau G0-34; 1.4: thêm AS-10 về kéo Listing tăng dần của Shopee, ticket 17 của map kiến trúc G0–G1; 1.3: BR-17 Warehouse mặc định do inventory tạo khi lần đầu cần, F4.1b thêm lý do hệ thống "Lấy từ sàn", ticket 09 của map kiến trúc G0–G1; 1.2: F1.1a xác minh email bằng link, BR-02 viết theo cách đếm của Keycloak, ticket 05 của map kiến trúc G0–G1; 1.1: BR-19 với Master SKU chưa khai báo tồn, ticket 10 của map kiến trúc G0–G1)
 - Trạng thái: Đã chốt cho P0
 - Liên quan: [Project Charter](../project-charter.md) · [Glossary](../GLOSSARY.md) · [Domain model](domain-model.md) · [Luồng người dùng](user-flows.md) · [Ma trận truy vết](traceability.md) · [Kỹ thuật áp dụng](../requirements-and-techniques.md)
 
@@ -54,11 +54,11 @@ Thuật ngữ in đậm hoặc viết hoa chữ đầu (Workspace, Listing, Avai
         │  Account · Workspace · Shop · Catalog · Inventory · Order │
         │  Package · Notification                                   │
         └───────┬───────────────────────┬───────────────────┬──────┘
-         OAuth, Open API,         Webhook (push)         SMTP
+         OAuth, Open API,         Webhook (push)         Email
          ký HMAC                  ký HMAC                  │
                 ▼                       │                  ▼
-      ┌───────────────── Simulator ─────┴──┐         Hộp thư (Mailpit
-      │  tiktok-sim · shopee-sim           │          khi dev)
+      ┌───────────────── Simulator ─────┴──┐         Hộp thư (chỉ email
+      │  tiktok-sim · shopee-sim           │          thông báo F10.1a)
       │  + người mua ảo, chaos, bộ đếm     │
       └────────────────────────────────────┘
 ```
@@ -94,30 +94,28 @@ Bảng quyền chi tiết ở F1.2a.
 
 ### F1. Account, Workspace, phân quyền
 
-#### F1.1a Đăng ký và xác minh Account
+#### F1.1a Đăng ký Account
 
 - Người dùng đăng ký bằng email và mật khẩu, và phải tick đồng ý chính sách xử lý dữ liệu cá nhân (Nghị định 13/2023). Thời điểm đồng ý và phiên bản chính sách được lưu lại.
 - **BR-01:** Email là định danh duy nhất của Account trên toàn hệ thống, so sánh không phân biệt hoa thường và bỏ khoảng trắng hai đầu.
 - Mật khẩu tối thiểu 10 ký tự, và không được nằm trong danh sách mật khẩu phổ biến.
-- Email được xác minh bằng link, hiệu lực 10 phút. Gửi lại được sau tối thiểu 60 giây kể từ lần gửi trước. Account chưa xác minh đăng nhập được nhưng không tạo được Workspace và không chấp nhận được lời mời. (1.2: đổi từ mã OTP 6 chữ số sang link, theo khả năng của Keycloak.)
+- Không xác minh email: đăng ký xong là Account dùng được ngay. Vì vậy email chỉ là định danh đăng nhập, không chứng minh người dùng sở hữu hộp thư đó (hệ quả ở F1.1d). (1.5: bỏ xác minh bằng link; 1.2 từng đổi từ mã OTP 6 chữ số sang link.)
 
-AC:
-- Given đã có Account `an@shop.vn`, When đăng ký bằng `AN@shop.vn `, Then bị từ chối với thông báo email đã được dùng.
-- Given link xác minh gửi lúc 10:00, When bấm link lúc 10:11, Then báo link hết hạn và cho gửi lại.
+AC: Given đã có Account `an@shop.vn`, When đăng ký bằng `AN@shop.vn `, Then bị từ chối với thông báo email đã được dùng.
 
-Case kỹ thuật: OIDC với Keycloak (C9). Gửi email qua hàng đợi, có retry (C3).
+Case kỹ thuật: OIDC với Keycloak (C9).
 
-#### F1.1b Đăng nhập, quên mật khẩu
+#### F1.1b Đăng nhập, đổi mật khẩu
 
 - Đăng nhập bằng email và mật khẩu.
-- Quên mật khẩu: gửi link đặt lại qua email, link hiệu lực 30 phút và chỉ dùng một lần. Đặt lại mật khẩu xong thì mọi phiên đăng nhập khác bị đăng xuất.
+- Đổi mật khẩu khi đang đăng nhập. Đổi xong thì mọi phiên đăng nhập khác bị đăng xuất. Không có quên mật khẩu tự phục vụ: Platform Admin đặt mật khẩu tạm cho Account trên Keycloak. (1.5: bỏ quên mật khẩu qua email.)
 - **BR-02:** Sai mật khẩu 5 lần liên tiếp, mỗi lần cách lần trước không quá 15 phút, thì Account bị khóa đăng nhập 15 phút. Hai lần sai cách nhau dưới 1 giây thì phải chờ 1 phút. Đăng nhập đúng đưa bộ đếm về 0.
 
-AC: Given Account đang đăng nhập trên hai trình duyệt, When đặt lại mật khẩu ở trình duyệt thứ nhất, Then trình duyệt thứ hai bị đăng xuất ở request kế tiếp.
+AC: Given Account đang đăng nhập trên hai trình duyệt, When đổi mật khẩu ở trình duyệt thứ nhất, Then trình duyệt thứ hai bị đăng xuất ở request kế tiếp.
 
 #### F1.1c Tạo và chuyển Workspace
 
-- Account đã xác minh tạo Workspace bằng một tên. Người tạo trở thành Owner.
+- Account tạo Workspace bằng một tên. Người tạo trở thành Owner.
 - **BR-03:** Một Account là Owner của tối đa 5 Workspace chưa bị xóa. Platform Admin nâng được hạn mức này cho từng Account (PA-4).
 - Mỗi Workspace có hạn mức mặc định: 50 Shop, 50 Member, 100.000 Master SKU. Platform Admin nâng được.
 - Sau khi đăng nhập, người dùng chọn Workspace để làm việc trong số các Workspace mình là Member. Chỉ thuộc một Workspace thì vào thẳng.
@@ -129,12 +127,14 @@ Case kỹ thuật: Multi-tenancy, lọc theo workspace và Row-Level Security (C
 
 #### F1.1d Mời Member
 
-- Owner hoặc Quản lý mời bằng email, chọn vai trò và phạm vi.
-- Lời mời hiệu lực 7 ngày. Người mời thu hồi được lời mời chưa được chấp nhận.
-- Người được mời đã có Account thì đăng nhập và chấp nhận. Chưa có Account thì đăng ký qua link mời, với email bị cố định đúng email được mời.
+- Owner hoặc Quản lý mời bằng email, chọn vai trò và phạm vi. Hệ thống tạo một link mời chứa token bí mật ngẫu nhiên và hiện cho người mời sao chép; người mời tự gửi link cho người được mời. Hệ thống không gửi email lời mời.
+- Lời mời hiệu lực 7 ngày. Người mời thu hồi được lời mời chưa được chấp nhận. Link chỉ dùng được một lần.
+- Người mở link đăng nhập (hoặc đăng ký nếu chưa có Account) rồi chấp nhận. Có link là bằng chứng được mời: Account chấp nhận không cần có email trùng email được mời, vì email không được xác minh (F1.1a). Email trên lời mời dùng để hiển thị và để kiểm "đã là Member". (1.5: thay cho chấp nhận theo email trùng khớp.)
 - Mời một email đã là Member thì báo lỗi. Mời lại một email đang có lời mời thì lời mời cũ bị hủy và tạo lời mời mới.
 
-AC: Given lời mời gửi ngày 01/12, When bấm link ngày 09/12, Then báo hết hạn, và không tạo Membership nào.
+AC:
+- Given lời mời tạo ngày 01/12, When mở link ngày 09/12, Then báo hết hạn, và không tạo Membership nào.
+- Given link mời đã được một Account chấp nhận, When một Account khác mở lại link đó, Then báo link không còn hiệu lực.
 
 #### F1.1e Xóa Workspace và Account
 

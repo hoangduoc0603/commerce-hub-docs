@@ -1,23 +1,23 @@
 # commerce-hub: Luồng người dùng (P0)
 
-- Phiên bản: 1.0, ngày 2026-11-12
+- Phiên bản: 1.1, ngày 2026-11-29 (1.1: bỏ bước xác minh email, lời mời bằng link theo SRS 1.5)
 - Mỗi luồng ghi rõ từng bước dùng yêu cầu nào trong [SRS](srs.md). Wireframe chỉ ở mức chữ; giao diện chi tiết được thiết kế khi làm frontend.
 
 ## Luồng 1: Onboarding, từ đăng ký tới khi tồn được đồng bộ
 
 | # | Người dùng làm | Hệ thống làm | Yêu cầu |
 |---|---|---|---|
-| 1 | Đăng ký bằng email và mật khẩu, tick đồng ý chính sách | Gửi email có link xác minh | F1.1a |
-| 2 | Bấm link xác minh trong email | Xác minh Account | F1.1a |
+| 1 | Đăng ký bằng email và mật khẩu, tick đồng ý chính sách | Tạo Account, đăng nhập luôn | F1.1a |
+| 2 | (bỏ ở 1.1: bước xác minh email) | | |
 | 3 | Tạo Workspace "Shop Áo Nhà An" | Tạo Workspace, Warehouse mặc định, gán Owner | F1.1c, BR-17 |
 | 4 | Bấm "Kết nối Shopee", đồng ý trên trang của sàn | Đổi mã lấy token, Shop `Active`, bắt đầu job kéo dữ liệu, hiện tiến độ | F2.1a, F2.4a |
 | 5 | Kết nối thêm một shop TikTok | Như trên | F2.1a |
 | 6 | Mở "Listing chưa ghép", thấy 120 Listing, chọn tất cả, bấm "Tạo Master SKU", tick "Lấy tồn trên sàn" | Gộp theo `seller_sku`, tạo khoảng 60 Master SKU, tự ghép, khai báo tồn theo số nhỏ nhất. Liệt kê 5 Listing không có `seller_sku` | F3.3c, BR-21 |
 | 7 | Ghép tay 5 Listing còn lại | Ghép; giữ tồn bù cho các đơn đang mở | F3.3b, BR-16 |
 | 8 | (không làm gì) | Với mọi Listing thỏa BR-22: tính Published stock, đẩy lên sàn | F4.1c |
-| 9 | Mời nhân viên kho bằng email | Gửi lời mời, hiệu lực 7 ngày | F1.1d |
+| 9 | Mời nhân viên kho bằng email, sao chép link mời gửi cho nhân viên | Tạo lời mời và link có token bí mật, hiệu lực 7 ngày | F1.1d |
 
-**Màn hình liên quan:** Đăng ký / Xác minh · Chọn Workspace · Shop (danh sách, nút kết nối, tiến độ kéo dữ liệu, hạn ủy quyền) · Listing (tab "Chưa ghép", hành động hàng loạt) · Master SKU · Tồn kho · Thành viên.
+**Màn hình liên quan:** Đăng ký · Chọn Workspace · Shop (danh sách, nút kết nối, tiến độ kéo dữ liệu, hạn ủy quyền) · Listing (tab "Chưa ghép", hành động hàng loạt) · Master SKU · Tồn kho · Thành viên.
 
 **Điểm cần chú ý:** ở bước 4–5, khi Master SKU chưa được khai báo tồn, hệ thống không chạm vào số tồn trên sàn (BR-21). Nhờ vậy shop vẫn bán bình thường trong lúc người dùng còn đang ghép hàng.
 

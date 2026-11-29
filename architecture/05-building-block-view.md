@@ -24,7 +24,6 @@ flowchart TB
     end
 
     sim["<b>marketplace-sim</b><br/>[Hệ thống ngoài, Spring Boot]<br/>Giả lập Shopee (G1), TikTok (G2)"]
-    mail["<b>Mailpit</b><br/>[Hệ thống ngoài, trên VM gw]"]
 
     user -- "HTTPS *.lab.internal" --> edge
     edge -- "app.lab.internal<br/>cookie phiên" --> web
@@ -36,7 +35,6 @@ flowchart TB
     gw -- "REST" --> ws & cc & cat & inv & ord
     cat -- "Đặt số tồn (F3.3c)<br/>[REST, client credentials]" --> inv
     cc -- "Shopee Open API v2<br/>[HTTPS shopee-sim.lab.internal, ký HMAC]" --> edge
-    kc -- "SMTP" --> mail
     web & ws & cc & cat & inv & ord -- "SQL" --> pg
     kc -- "SQL, pg-main-rw" --> pg
 
@@ -47,7 +45,7 @@ flowchart TB
     class user person
     class edge,web,kc,gw,ws,cc,cat,inv,ord container
     class pg db
-    class sim,mail external
+    class sim external
 ```
 
 `edge` là Gateway (Gateway API, Envoy) ở cửa vào cụm, khác container `gateway` (Spring Cloud Gateway) đứng sau `seller-web`. Request của người dùng đi trình duyệt → `edge` → `seller-web` → `gateway` → service ([ADR-0013](../adr/0013-gateway-api-envoy-gateway-shared-edge.md)). Pod gọi `*.lab.internal` (như `channel-connector` gọi simulator) cũng đi qua `edge`.
@@ -85,12 +83,12 @@ Kafka chạy bằng Strimzi (3 broker KRaft, RF 3, `min.insync.replicas` 2), ~~s
 | `edge` | Envoy Gateway v1.10.0, Gateway API v1.6.1 | Cửa vào cụm: kết thúc TLS bằng chứng chỉ wildcard `*.lab.internal`, redirect HTTP sang HTTPS, định tuyến theo `HTTPRoute` của từng app, re-encrypt tới Keycloak. App `platform` sở hữu | — | — | — |
 | `seller-web` | Next.js 16.4, `openid-client` 6, TanStack Query, driver `pg` | Giao diện tiếng Việt. BFF mỏng: phiên, refresh, CSRF, proxy 1:1 `/api/*`. Không gom dữ liệu, không logic nghiệp vụ. Trình duyệt tự gom dữ liệu của hai service | `seller_web`: bảng phiên, token mã hóa AES-GCM. Không có `workspace_id` (phiên thuộc Account) | — | — |
 | `gateway` | Spring Cloud Gateway Server MVC (train 2025.1.x), virtual thread | Kiểm JWT (mọi route), định tuyến theo tiền tố tài nguyên `/v1/...` tới service. Chỉ nhận traffic từ `seller-web`. Không CORS, không kiểm Member, không rate limit ở G1. Timeout chung, không retry ([ticket 18](../.scratch/architecture-g0-g1/issues/18-gateway-g1.md#answer)) | — | — | — |
-| `workspace` | Spring Boot 4.1, JPA | Account (tạo JIT ở `GET /me`), Workspace, Member, Role, Scope (F1.1a–c, F1.2a–b). Cổng `email_verified` khi tạo Workspace. Lệnh phát lại Member | Account (bảng toàn cục, không RLS), Workspace, Member | `workspace.members` | — |
+| `workspace` | Spring Boot 4.1, JPA | Account (tạo JIT ở `GET /me`), Workspace, Member, Role, Scope (F1.1a–c, F1.2a–b). Lệnh phát lại Member | Account (bảng toàn cục, không RLS), Workspace, Member | `workspace.members` | — |
 | `channel-connector` | Spring Boot 4.1, `JdbcClient` | Kết nối Shop qua OAuth (F2.1a), lưu token, kéo Listing và đơn ban đầu (F2.4a), poll đơn (F5.2b), chuẩn hóa sang canonical (F5.2c). Tính UUIDv5. Ánh xạ trạng thái sàn | Shop, `shop_authorization` (token mã hóa Tink, N11, [ADR-0016](../adr/0016-marketplace-token-encryption-with-tink.md)), `sync_cursor` (hàng đợi việc và checkpoint theo Shop × `ORDER`/`LISTING`/`TOKEN`, [ADR-0015](../adr/0015-marketplace-sync-as-postgres-work-queue.md)) | `channel.orders`, `channel.listings` | — |
 | `catalog` | Spring Boot 4.1, JPA (upsert có version guard bằng native query) | Master SKU (F3.1a), Listing (F3.2a), ghép tự động và thủ công (F3.3a–b), job tạo Master SKU hàng loạt (F3.3c). Lệnh phát lại Mapping | Master SKU, Listing, Mapping, job F3.3c | `catalog.listing-mappings` | `channel.listings` |
 | `inventory` | Spring Boot 4.1, `JdbcClient` | StockItem, Available (F4.1a), "Đặt số tồn" và "Điều chỉnh" (F4.1b), giữ và nhả tồn (F4.2a–b), sổ cái (F4.3a), Short order (BR-19), Warehouse mặc định (BR-17), job bất biến BR-29, metric Oversell | `stock_item`, `reservation`, `ledger_entry`, `order_inventory_state` | `inventory.short-orders` | `order.stock-demands` |
 | `order` | Spring Boot 4.1, `JdbcClient` | Order canonical và trạng thái chuẩn hóa, danh sách đơn gộp (F5.1a), che thông tin người nhận theo Role (N11). Gắn Master SKU vào dòng đơn từ bản sao Mapping (BR-16). Quyết định trạng thái nào giữ tồn (BR-18) | Order, OrderLine, bản sao Mapping (một dòng mỗi Listing), bản sao Short order | `order.stock-demands` | `channel.orders`, `catalog.listing-mappings`, `inventory.short-orders` |
-| Keycloak | Keycloak 26.8.2 | Realm `commerce-hub`: mật khẩu, xác minh email, phiên, khóa đăng nhập (BR-02), Terms and Conditions. Client `seller-web` (confidential), client service account | Database riêng, nối thẳng `pg-main-rw` (không qua PgBouncer) | — | — |
+| Keycloak | Keycloak 26.8.2 | Realm `commerce-hub`: mật khẩu, đổi mật khẩu, phiên, khóa đăng nhập (BR-02), Terms and Conditions. Client `seller-web` (confidential), client service account | Database riêng, nối thẳng `pg-main-rw` (không qua PgBouncer) | — | — |
 | `pg-main` | CloudNativePG 1.30.1, PostgreSQL 18; Pooler PgBouncer `transaction` | Database cho mọi service, Keycloak, `seller_web` và `marketplace_sim`. 1 instance ở lab. Backup Barman Cloud lên RustFS, `archive_timeout` 1 phút (N10) | — | — | — |
 | Kafka | Strimzi 1.3.1, Kafka 4.3.2 (~~Apicurio Registry 3.3~~, bỏ theo [ADR-0019](../adr/0019-no-contracts-repo.md)) | Backbone event | — | — | — |
 

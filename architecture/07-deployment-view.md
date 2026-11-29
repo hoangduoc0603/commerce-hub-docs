@@ -33,7 +33,7 @@ flowchart TB
 
 | Thành phần | Vai trò | Ghi chú |
 |---|---|---|
-| `gw` | Tailscale subnet router, dnsmasq trả lời `*.lab.internal` → 10.20.0.200 | Mailpit (SMTP cho Keycloak) dự kiến chạy ở đây, chưa cài ở G0 (đề xuất cài ở G1 cùng F1.1a). Registry HTTP cũ đã tắt (ADR-0017) |
+| `gw` | Tailscale subnet router, dnsmasq trả lời `*.lab.internal` → 10.20.0.200 | Không có Mailpit: Keycloak không gửi email (SRS 1.5, 2026-11-29). Registry HTTP cũ đã tắt (ADR-0017) |
 | 3 node | Pod chạy trên cả 3 node, kể cả `k8s-cp` (gỡ taint) | `systemReserved`, `kubeReserved` để trống; apiserver không khai request nên scheduler đánh giá thấp RAM đã dùng trên `k8s-cp` (bản ghi G0 mục 12) |
 | Mạng trong cụm | Calico v3.33.0 (pod 10.244.0.0/16), service 10.96.0.0/12, MetalLB 0.16.2 dải 10.20.0.200–250 | Calico tắt Goldmane, Whisker |
 | Storage | `local-path-provisioner` v0.0.37: PVC gắn với node | `pg-main` 10Gi, Prometheus 10Gi, Loki 5Gi, Tempo 5Gi. Mất node là mất dữ liệu trên node đó |

@@ -101,10 +101,10 @@ Dự kiến G1 thiếu 2,3 GiB theo working set (0,4 GiB nếu bỏ page cache),
 - Bản ghi G0 link đủ bản ghi theo chủ đề; ma trận truy vết và CLAUDE.md ghi G0 xong.
 - Deployment `hello` gỡ khỏi `gitops` khi service G1 đầu tiên lên lab: ghi ở bản ghi G0, arc42 mục 7 và them-service.md bước 7.
 
-**Chuyển đi, chưa đo:**
+**Chuyển đi hoặc bỏ, chưa đo:**
 
-- Tải đăng nhập Keycloak (chuyển từ G0-10, thuộc G0 theo mục Testing của spec): **đề xuất** sang G1 cùng F1.1b, chờ chủ repo duyệt; client credentials không băm mật khẩu nên không thay được.
-- RAM của Mailpit (story 83; chủ repo đã bỏ qua tiêu chí email ở G0-11, Mailpit chưa cài): **đề xuất** sang G1 cùng F1.1a, chờ chủ repo duyệt. Spec chỉ dời phần "sau 24 giờ" và RustFS của story 83.
+- Tải đăng nhập Keycloak (chuyển từ G0-10, thuộc G0 theo mục Testing của spec): **không đo** (`wontfix`, chủ repo chốt 2026-11-29). Hàng đợi và băm mật khẩu của Keycloak là vận hành sản phẩm bên thứ ba, không gắn case backend nào; `http-max-queued-requests=100` giữ là giá trị khởi đầu.
+- RAM của Mailpit (story 83): **không đo, Mailpit không cài** (`wontfix`, chủ repo chốt 2026-11-29). Keycloak không gửi email nữa: SRS 1.5 bỏ xác minh email và quên mật khẩu, lời mời chấp nhận bằng link có token bí mật.
 - Bản đo 24 giờ, và kiểm controller Argo CD không còn OOMKilled sau khi nâng: Hoãn tới G7.
 
 **Commit:**
@@ -132,7 +132,7 @@ Hai trục chạy song song bằng sub-agent (`/code-review`), trên working tre
 - ADR-0004: dòng số đo rút gọn, trỏ về bản ghi thay vì chép số.
 - CLAUDE.md giữ số Phase SDLC ("3. Thiết kế, cho Giai đoạn 1").
 - Ticket 15 và ticket kiến trúc 04 có ghi chú "Chuyển từ G0-34" (điều kiện trước khi dựng Kafka; lệch so với bảng).
-- Hoãn tải đăng nhập Keycloak và RAM của Mailpit ghi là **đề xuất**, chờ chủ repo duyệt: spec chưa dời hai mục này.
+- Hoãn tải đăng nhập Keycloak và RAM của Mailpit ghi là **đề xuất**, chờ chủ repo duyệt: spec chưa dời hai mục này. Sau review, chủ repo chốt bỏ cả hai (2026-11-29).
 - Runbook mới ghi phiên bản và "chưa diễn tập"; sơ đồ 7.3 thêm loại và trách nhiệm cho từng hộp.
 
 Giữ nguyên, có lý do:
