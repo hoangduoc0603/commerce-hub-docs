@@ -3,6 +3,7 @@
 Status: ready-for-agent
 Ngày: 2026-11-29, rà phạm vi cùng ngày (xem mục [Sửa phạm vi 2026-11-29](#sửa-phạm-vi-2026-11-29-rà-theo-trọng-tâm-học))
 Nguồn: [SRS 1.7](../../requirements/srs.md), [Map kiến trúc G0–G1](../architecture-g0-g1/map.md) (ticket 02–19, áp ghi chú 2026-11-15 và 2026-11-29 ở đầu ticket), [ma trận truy vết](../../requirements/traceability.md) (các dòng giai đoạn 1), [arc42](../../architecture/) mục 4, 5, 8, ADR-0001..0020, [`docs/standards/`](../../standards/). Việc G0 chuyển sang: ticket [G0-15](../g0-platform/issues/15-kafka-strimzi.md) (Kafka), [G0-25](../g0-platform/issues/25-service-kit-rls-hook.md) (hook RLS), story 27 (phần image Keycloak), 60, 61, 62, 76 của [spec G0](../g0-platform/spec.md).
+Tickets: [`issues/`](issues/) 01–40 (tạo 2026-11-29 bằng `/to-tickets`; `ready-for-human` là của chủ repo, `ready-for-agent` là của Claude)
 Repos: docs, platform, gitops, services/gateway, services/workspace, services/channel-connector, services/catalog, services/inventory, services/order, simulators/marketplace-sim, frontend/seller-web, services/hello (template, gỡ khỏi lab)
 Yêu cầu: F1.1a, F1.1b, F1.1c, F1.2a, F1.2b, F2.1a, F2.2a (bản lease), F2.4a (bản 30 ngày), F3.1a, F3.2a, F3.3a, F3.3b, F3.3c, F4.1a, F4.1b, F4.2a, F4.2b, F4.3a, F5.1a, F5.2b (poll), F5.2c; BR-01..04, 08..10, 13..21, 28, 29, 32, 33; N11 (cô lập, mã hóa); SIM-01..08 cho Shopee
 

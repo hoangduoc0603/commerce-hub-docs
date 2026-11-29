@@ -1,6 +1,7 @@
 # 15: Kafka KRaft trên Strimzi
 
 Status: ready-for-human
+Thay bởi: [G1-01](../../g1-core-sync/issues/01-kafka-lab.md) (2026-11-29, bỏ mTLS, ACL, Drain Cleaner theo rà phạm vi G1)
 Hoãn tới: G1 (quyết định 2026-11-15, spec G0 mục "Sửa phạm vi 2026-11-15")
 Lý do: G0 không có producer hay consumer nào; làm khi service G1 đầu tiên phát event (nguyên tắc "hạ tầng làm khi code cần tới", mục "Thứ tự làm" của spec).
 Blocked by: 03
