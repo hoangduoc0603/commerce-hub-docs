@@ -105,9 +105,9 @@ Quyết định ở [ADR-0010](../adr/0010-workspace-isolation-shared-schema-wit
 
 | Chứng minh | Cách đo | Đạt khi |
 |---|---|---|
-| Migration chạy từ đầu | CI: `./gradlew check` với Testcontainers 17.11 và 18.x | Xanh cả hai; ghi thời gian |
+| Migration chạy từ đầu | CI: `./gradlew check` với Testcontainers ~~17.11 và~~ 18.x (service G1 chỉ chạy 18.x, sửa 2026-11-29) | Xanh; ghi thời gian |
 | Bất biến | PR thử sửa một migration cũ | CI đỏ ở bước kiểm diff |
-| Khóa không chặn tải | Bảng ≥ 1 triệu hàng, chạy tải đọc/ghi (k6) trong lúc áp `CREATE INDEX` thường rồi `CONCURRENTLY`; theo dõi `pg_stat_activity` `wait_event_type = 'Lock'` | Có số: thời gian chặn và p99 của từng cách; `CONCURRENTLY` không có request lỗi |
+| Khóa không chặn tải (**hoãn tới G7**, sửa 2026-11-29: cần tải và rollout dưới tải) | Bảng ≥ 1 triệu hàng, chạy tải đọc/ghi (k6) trong lúc áp `CREATE INDEX` thường rồi `CONCURRENTLY`; theo dõi `pg_stat_activity` `wait_event_type = 'Lock'` | Có số: thời gian chặn và p99 của từng cách; `CONCURRENTLY` không có request lỗi |
 | `lock_timeout` hoạt động | Mở transaction giữ khóa bảng, chạy Job migrate | Job lỗi `lock timeout` trong ~5 s, thử lại thành công sau khi nhả khóa; tải không bị chặn dây chuyền |
 | Không sót index hỏng | `SELECT indexrelid::regclass FROM pg_index WHERE NOT indisvalid;` | 0 hàng |
 | PreSync chặn deploy | Đẩy migration lỗi cố ý | Job `Failed`, Deployment giữ bản cũ, app báo sync lỗi |

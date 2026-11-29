@@ -100,7 +100,7 @@
 - **Node dual-role, 3 node.** Strimzi khuyên controller và broker tách riêng cho production. Lab không đủ RAM cho 6 pod (ngân sách Kafka khoảng 3 GiB cho broker, xem [ticket 04](../.scratch/architecture-g0-g1/issues/04-resource-budget.md#answer)). Hệ quả: controller và broker chung tài nguyên; vì static quorum nên muốn tách sau này phải dựng cụm mới và chuyển dữ liệu.
 - **Không có rack awareness.** Ba VM nằm trên một máy bàn, nên "rack" không có ý nghĩa; mất máy bàn là mất cả cụm. N10 (RPO/RTO) cho Kafka không đạt được ở lab, chỉ đạt cho PostgreSQL qua backup.
 - **Storage `local-path`.** PV gắn chặt vào node; node chết thì broker trên đó chỉ phục hồi bằng cách replicate lại từ broker khác.
-- **Listener `plain` chỉ ở giai đoạn 0** cho service "hello"; từ giai đoạn 1 mọi service dùng mTLS.
+- **Listener nội bộ không xác thực ở G1** (sửa 2026-11-29, chủ repo rà phạm vi G1, [spec G1](../.scratch/g1-core-sync/spec.md)). Bản cũ: "listener `plain` chỉ ở giai đoạn 0; từ giai đoạn 1 mọi service dùng mTLS". mTLS, `authorization.type: simple`, `KafkaUser` có ACL theo service và Drain Cleaner hoãn tới G7. Rủi ro: pod nào trong cụm cũng đọc ghi được mọi topic; lab chỉ có workload của dự án. Đo rebalance consumer cũng hoãn tới G7; G1 chỉ đặt `group.protocol=consumer`.
 
 ## Bằng chứng cần có
 Ghi kết quả vào `docs/experiments/` kèm ngày chạy.

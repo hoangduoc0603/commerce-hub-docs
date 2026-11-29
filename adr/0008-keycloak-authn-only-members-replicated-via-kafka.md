@@ -34,3 +34,4 @@ Lý do là BR-07: thu hồi quyền phải có hiệu lực trong 5 giây, khôn
 
 - 2026-11-13: Đổi tên service `tenant` thành `workspace` theo GLOSSARY ([ticket 09](../.scratch/architecture-g0-g1/issues/09-g1-contracts.md#answer), Q24). Quyết định không đổi.
 - 2026-11-15: Bỏ thư viện dùng chung ([ADR-0018](0018-self-contained-services-no-shared-library-yet.md)). Quyết định không đổi. Lý do ở hệ quả "sửa quyền không buộc mọi service lên phiên bản thư viện mới" chỉ còn đúng nếu G1 tách thư viện; nếu chép code thì mỗi service tự giữ bảng quyền như cũ.
+- 2026-11-29: Đã định thêm claim `terms_accepted_at` cho F1.1a, rồi bỏ cùng ngày khi chủ repo rà phạm vi G1: SRS 1.7 bỏ yêu cầu lưu đồng ý chính sách. Token vẫn chỉ mang `sub`, email và `email_verified`. Quyết định không đổi ([spec G1](../.scratch/g1-core-sync/spec.md)).

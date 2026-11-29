@@ -1,7 +1,7 @@
 # commerce-hub: Đặc tả yêu cầu phần mềm (SRS)
 
-- Phiên bản: 1.5
-- Ngày: 2026-11-29 (1.5: bỏ xác minh email và quên mật khẩu qua email, thay bằng đổi mật khẩu khi đang đăng nhập; lời mời chấp nhận bằng link có token bí mật; Keycloak không gửi email, chủ repo chốt sau G0-34; 1.4: thêm AS-10 về kéo Listing tăng dần của Shopee, ticket 17 của map kiến trúc G0–G1; 1.3: BR-17 Warehouse mặc định do inventory tạo khi lần đầu cần, F4.1b thêm lý do hệ thống "Lấy từ sàn", ticket 09 của map kiến trúc G0–G1; 1.2: F1.1a xác minh email bằng link, BR-02 viết theo cách đếm của Keycloak, ticket 05 của map kiến trúc G0–G1; 1.1: BR-19 với Master SKU chưa khai báo tồn, ticket 10 của map kiến trúc G0–G1)
+- Phiên bản: 1.7
+- Ngày: 2026-11-29 (1.7: bỏ đồng ý chính sách và danh sách mật khẩu phổ biến ở F1.1a; hạn mức Shop, Member, Master SKU của Workspace có từ Giai đoạn 3 cùng PA-4; chủ repo rà phạm vi G1 theo trọng tâm học, [spec G1](../.scratch/g1-core-sync/spec.md); 1.6: F3.1a archive Master SKU chỉ cần hết Mapping; F5.1a số đếm theo trạng thái ở G1 làm mới định kỳ, thời gian thực từ G2; chủ repo chốt khi viết [spec G1](../.scratch/g1-core-sync/spec.md); 1.5: bỏ xác minh email và quên mật khẩu qua email, thay bằng đổi mật khẩu khi đang đăng nhập; lời mời chấp nhận bằng link có token bí mật; Keycloak không gửi email, chủ repo chốt sau G0-34; 1.4: thêm AS-10 về kéo Listing tăng dần của Shopee, ticket 17 của map kiến trúc G0–G1; 1.3: BR-17 Warehouse mặc định do inventory tạo khi lần đầu cần, F4.1b thêm lý do hệ thống "Lấy từ sàn", ticket 09 của map kiến trúc G0–G1; 1.2: F1.1a xác minh email bằng link, BR-02 viết theo cách đếm của Keycloak, ticket 05 của map kiến trúc G0–G1; 1.1: BR-19 với Master SKU chưa khai báo tồn, ticket 10 của map kiến trúc G0–G1)
 - Trạng thái: Đã chốt cho P0
 - Liên quan: [Project Charter](../project-charter.md) · [Glossary](../GLOSSARY.md) · [Domain model](domain-model.md) · [Luồng người dùng](user-flows.md) · [Ma trận truy vết](traceability.md) · [Kỹ thuật áp dụng](../requirements-and-techniques.md)
 
@@ -96,9 +96,9 @@ Bảng quyền chi tiết ở F1.2a.
 
 #### F1.1a Đăng ký Account
 
-- Người dùng đăng ký bằng email và mật khẩu, và phải tick đồng ý chính sách xử lý dữ liệu cá nhân (Nghị định 13/2023). Thời điểm đồng ý và phiên bản chính sách được lưu lại.
+- Người dùng đăng ký bằng email và mật khẩu. (1.7: bỏ yêu cầu tick và lưu đồng ý chính sách xử lý dữ liệu cá nhân theo Nghị định 13/2023: phần tuân thủ pháp lý này không sinh case backend nào cho dự án học.)
 - **BR-01:** Email là định danh duy nhất của Account trên toàn hệ thống, so sánh không phân biệt hoa thường và bỏ khoảng trắng hai đầu.
-- Mật khẩu tối thiểu 10 ký tự, và không được nằm trong danh sách mật khẩu phổ biến.
+- Mật khẩu tối thiểu 10 ký tự. (1.7: bỏ kiểm danh sách mật khẩu phổ biến, vì cần image Keycloak tùy biến.)
 - Không xác minh email: đăng ký xong là Account dùng được ngay. Vì vậy email chỉ là định danh đăng nhập, không chứng minh người dùng sở hữu hộp thư đó (hệ quả ở F1.1d). (1.5: bỏ xác minh bằng link; 1.2 từng đổi từ mã OTP 6 chữ số sang link.)
 
 AC: Given đã có Account `an@shop.vn`, When đăng ký bằng `AN@shop.vn `, Then bị từ chối với thông báo email đã được dùng.
@@ -117,7 +117,7 @@ AC: Given Account đang đăng nhập trên hai trình duyệt, When đổi mậ
 
 - Account tạo Workspace bằng một tên. Người tạo trở thành Owner.
 - **BR-03:** Một Account là Owner của tối đa 5 Workspace chưa bị xóa. Platform Admin nâng được hạn mức này cho từng Account (PA-4).
-- Mỗi Workspace có hạn mức mặc định: 50 Shop, 50 Member, 100.000 Master SKU. Platform Admin nâng được.
+- Mỗi Workspace có hạn mức mặc định: 50 Shop, 50 Member, 100.000 Master SKU. Platform Admin nâng được. (1.7: có từ Giai đoạn 3 cùng PA-4; Giai đoạn 1 chưa giới hạn. BR-03 có từ Giai đoạn 1.)
 - Sau khi đăng nhập, người dùng chọn Workspace để làm việc trong số các Workspace mình là Member. Chỉ thuộc một Workspace thì vào thẳng.
 - **BR-04:** Mọi thao tác và mọi dữ liệu đều thuộc đúng một Workspace. Member của Workspace A không thấy được bất kỳ dữ liệu nào của Workspace B, kể cả qua API, file tải về, thông báo hay thông báo lỗi.
 
@@ -190,7 +190,7 @@ Luồng: chọn sàn → chuyển sang trang ủy quyền của sàn (Simulator)
 - Luồng có tham số `state` để chống giả mạo (CSRF). Callback mà sai `state` thì bị từ chối.
 - **BR-08:** Một Shop (định danh bằng sàn và shop_id của sàn) chỉ thuộc một Workspace tại một thời điểm. Kết nối một Shop đang thuộc Workspace khác thì bị từ chối, kèm hướng dẫn ngắt kết nối ở nơi cũ trước. Hệ thống không tiết lộ Workspace cũ là của ai.
 - **BR-09:** Kết nối lại một Shop từng thuộc chính Workspace này thì dùng lại mọi dữ liệu cũ (Listing, Mapping, Order), rồi chạy kéo bù (F2.4a) cho khoảng thời gian đã bị ngắt.
-- Vượt hạn mức số Shop thì bị từ chối trước khi chuyển sang sàn.
+- Vượt hạn mức số Shop thì bị từ chối trước khi chuyển sang sàn (từ Giai đoạn 3, xem F1.1c).
 
 AC:
 - Given hai Workspace A và B, When B kết nối shop Shopee `shop_id=123` đang `Active` ở A, Then B nhận lỗi và A không bị ảnh hưởng gì.
@@ -251,7 +251,7 @@ Case kỹ thuật: Job dài có checkpoint, chia cửa sổ thời gian theo gi�
   - Trạng thái: `Active` hoặc `Archived`.
 - **BR-13:** Mã SKU so sánh không phân biệt hoa thường và bỏ khoảng trắng hai đầu.
 - P0 không có khái niệm "sản phẩm có nhiều biến thể": mỗi biến thể là một Master SKU riêng. Đây là cách đơn giản hóa có chủ đích.
-- Chỉ lưu trữ (archive) được Master SKU khi nó không còn Mapping nào và không còn Reservation nào đang mở.
+- Chỉ lưu trữ (archive) được Master SKU khi nó không còn Mapping nào. Reservation của các dòng đơn thuộc Master SKU này được nhả theo BR-16 khi bỏ ghép, nhưng bất đồng bộ, nên ngay sau khi archive vẫn có thể còn Reservation đang chờ nhả. (1.6: bỏ điều kiện "không còn Reservation nào đang mở", vì catalog không đọc được dữ liệu tồn kho, [spec G1](../.scratch/g1-core-sync/spec.md).)
 - Hai người cùng sửa một Master SKU: người lưu sau được báo dữ liệu đã thay đổi và phải tải lại. Không ghi đè im lặng.
 
 Case kỹ thuật: Optimistic locking (C4). Tìm kiếm trên 100.000 SKU (C7).
@@ -395,7 +395,7 @@ Case kỹ thuật: Event sourcing giới hạn ở sổ cái, snapshot, kiểm b
 - Lọc theo: trạng thái chuẩn hóa (mục 4.1), Shop, sàn, khoảng thời gian tạo, và các cờ (Short order, có Unmapped line, có yêu cầu hủy).
 - Tìm theo mã đơn của sàn.
 - Phân trang theo con trỏ. Không có lỗi trùng hay sót đơn khi dữ liệu thay đổi trong lúc người dùng đang lật trang.
-- Có số đếm theo trạng thái. Đơn mới tăng số đếm theo thời gian thực, không bắn thông báo riêng cho từng đơn (F10.1a).
+- Có số đếm theo trạng thái. Đơn mới tăng số đếm theo thời gian thực, không bắn thông báo riêng cho từng đơn (F10.1a). Giai đoạn 1 chưa có kênh đẩy, nên số đếm tự làm mới định kỳ (tối đa 30 giây); thời gian thực có từ Giai đoạn 2 cùng F10.1a. (1.6: lệch có thời hạn, [spec G1](../.scratch/g1-core-sync/spec.md).)
 - Chi tiết Order hiển thị:
   - các dòng đơn: Listing, Master SKU, số lượng, số lượng đã hủy, giá;
   - các Package;
@@ -795,7 +795,7 @@ Các điểm dưới đây chưa xác minh được từ tài liệu chính th�
 | AS-07 | Refresh token TikTok không xoay vòng, nhưng hệ thống vẫn thiết kế như có xoay vòng (BR-10) | Chưa xác minh |
 | AS-08 | Hạn mức mặc định của Simulator: 10 request/s cho mỗi app × shop × nhóm endpoint (Shopee); TikTok theo gợi ý ở A2 | Shopee không công bố QPS |
 | AS-09 | Đơn COD của TikTok không đi qua `UNPAID` mà vào thẳng `ON_HOLD` hoặc `AWAITING_SHIPMENT` | Chưa xác minh |
-| AS-10 | Shopee `get_item_list` lọc được theo `update_time_from`/`update_time_to` và trả cả item `DELETED` khi được yêu cầu, nên kéo Listing hằng ngày (F3.2a) chạy tăng dần được | Chỉ có nguồn thứ cấp; open.shopee.com chưa đọc được (tra 2026-11-13) |
+| AS-10 | Shopee `get_item_list` lọc được theo `update_time_from`/`update_time_to` và trả cả item `DELETED` khi được yêu cầu, nên kéo Listing hằng ngày (F3.2a) chạy tăng dần được. Giai đoạn 1 không dựa vào giả định này: kéo Listing hằng ngày quét toàn bộ ([spec G1](../.scratch/g1-core-sync/spec.md)) | Chỉ có nguồn thứ cấp; open.shopee.com chưa đọc được (tra 2026-11-13) |
 
 Câu hỏi mở, sẽ quyết định ở phase thiết kế (không ảnh hưởng hành vi người dùng thấy):
 - Số partition cho các luồng tồn kho, và cách xử lý SKU nóng (C13).

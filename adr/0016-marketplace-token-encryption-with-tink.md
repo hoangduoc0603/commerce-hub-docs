@@ -40,3 +40,7 @@ Tink khuyên không lưu keyset dạng cleartext, mà bọc keyset bằng KEK tr
 - Có metric đếm số dòng theo `key_id`. Gỡ một khóa khi metric của nó còn khác 0 thì Shop mang khóa đó mất token.
 - Tên API đọc keyset JSON của Tink (`TinkJsonProtoKeysetFormat.parseKeyset` với `InsecureSecretKeyAccess`) **chưa xác minh** bằng Javadoc, kiểm khi viết spec.
 - Xét lại khi có KMS hoặc Vault: chuyển sang keyset được bọc bằng KEK, không đổi định dạng ciphertext.
+
+## Ghi chú
+
+- 2026-11-29: G1 chỉ làm phần mã hóa (Tink AEAD `AES256_GCM`, associated data, một khóa, cột `key_id` giữ sẵn). Quy trình xoay khóa hai bước và metric đếm dòng theo `key_id` hoãn tới G7, khi chủ repo rà phạm vi G1 theo trọng tâm học ([spec G1](../.scratch/g1-core-sync/spec.md)). Quyết định không đổi.

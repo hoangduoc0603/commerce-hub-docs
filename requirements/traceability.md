@@ -10,20 +10,20 @@ Thành phần sở hữu đã chốt cho G0–G1 ở phase thiết kế: mỗi s
 
 | Yêu cầu | Sở hữu | Giai đoạn | NFR / SIM | Kỹ thuật trọng tâm | Thiết kế | Test | Trạng thái |
 |---|---|---|---|---|---|---|---|
-| F1.1a Đăng ký | workspace, Keycloak | 1 | N11 | OIDC. Không xác minh email, Keycloak không gửi email (SRS 1.5) | | | Chưa làm |
+| F1.1a Đăng ký | workspace, Keycloak | 1 | N11 | OIDC. Không xác minh email, Keycloak không gửi email (SRS 1.5). Không lưu đồng ý chính sách, Keycloak image gốc (SRS 1.7) | | | Chưa làm |
 | F1.1b Đăng nhập, đổi mật khẩu | Keycloak, seller-web | 1 | | OIDC, chống brute force, đổi mật khẩu đăng xuất phiên khác (backchannel logout) | | | Chưa làm |
 | F1.1c Tạo và chuyển Workspace | workspace, gateway | 1 | N11 | Multi-tenancy, RLS | | | Chưa làm |
 | F1.1d Mời Member | workspace | 2 | | Token mời dùng một lần trong link, không gửi email (SRS 1.5) | | | Chưa làm |
 | F1.1e Xóa Workspace, Account | workspace, mọi service | 4 | N14 | Xóa phân tán theo event | | | Chưa làm |
-| F1.2a–b Vai trò, phạm vi | workspace, mọi service | 1 | | Phân quyền theo phạm vi; Member nhân bản qua Kafka ([ADR-0008](../adr/0008-keycloak-authn-only-members-replicated-via-kafka.md)). G1 chỉ có Owner qua giao diện, Member khác tạo bằng fixture của test (lời mời ở G2) | | | Chưa làm |
+| F1.2a–b Vai trò, phạm vi | workspace, mọi service | 1 | | Phân quyền theo phạm vi; Member nhân bản qua Kafka ([ADR-0008](../adr/0008-keycloak-authn-only-members-replicated-via-kafka.md)). G1 chỉ có Owner qua giao diện, Member khác tạo bằng fixture của test; API G1 chỉ đổi Role và Scope, gỡ Member ở G2 cùng lời mời | | | Chưa làm |
 | F1.2c Thu hồi quyền ngay | gateway, notification | 3 | | Thu hồi JWT, đóng SSE | | | Chưa làm |
 | F2.1a Kết nối OAuth | channel-connector | 1 | SIM-04 | OAuth code flow, idempotent callback | | | Chưa làm |
-| F2.2a Làm mới token | channel-connector | 1 (làm mới theo lịch bằng lease), 3 (single-flight có fencing, thí nghiệm) | SIM-05 | Single-flight, distributed lock | [ADR-0015](../adr/0015-marketplace-sync-as-postgres-work-queue.md), [ADR-0016](../adr/0016-marketplace-token-encryption-with-tink.md) (mã hóa, N11) | | Chưa làm |
+| F2.2a Làm mới token | channel-connector | 1 (làm mới theo lịch bằng lease), 3 (single-flight có fencing, thí nghiệm) | SIM-05 | Single-flight, distributed lock | [ADR-0015](../adr/0015-marketplace-sync-as-postgres-work-queue.md), [ADR-0016](../adr/0016-marketplace-token-encryption-with-tink.md) (mã hóa ở G1, xoay khóa ở G7; N11) | | Chưa làm |
 | F2.2b Cảnh báo hết hạn | channel-connector, notification | 3 | SIM-17 | Scheduler | | | Chưa làm |
 | F2.3a Ngắt kết nối | channel-connector | 3 | SIM-17 | Hủy lệnh đang xếp hàng | | | Chưa làm |
 | F2.4a Kéo dữ liệu, kéo bù | channel-connector | 1 (30 ngày theo đoạn, chạy tiếp sau restart, tiến độ bằng độ trễ checkpoint), 3 (đơn mở cũ hơn 30 ngày, ưu tiên, fairness) | SIM-08, N7 | Job có checkpoint, hàng đợi ưu tiên, fairness | [ADR-0015](../adr/0015-marketplace-sync-as-postgres-work-queue.md) | | Chưa làm |
 | F3.1a Master SKU | catalog | 1 | N17 | Optimistic locking, tìm kiếm | | | Chưa làm |
-| F3.2a Kéo Listing | channel-connector, catalog | 1 | SIM-19 | ACL, upsert idempotent | [ADR-0009](../adr/0009-deterministic-ids-for-marketplace-entities.md) | | Chưa làm |
+| F3.2a Kéo Listing | channel-connector, catalog | 1 (quét toàn bộ hằng ngày), 2 (theo webhook) | SIM-19 | ACL, upsert idempotent | [ADR-0009](../adr/0009-deterministic-ids-for-marketplace-entities.md) | | Chưa làm |
 | F3.3a–b Ghép tự động, thủ công | catalog, inventory, order | 1 | | Event bù trừ giữa context | [ADR-0009](../adr/0009-deterministic-ids-for-marketplace-entities.md) | | Chưa làm |
 | F3.3c Tạo Master SKU hàng loạt | catalog, inventory | 1 | | Job, thành công một phần | | | Chưa làm |
 | F4.1a–b Available, khai báo tồn | inventory | 1 | | Atomic update, xung đột ghi | [ADR-0007](../adr/0007-stock-balance-plus-ledger-in-one-transaction.md) | | Chưa làm |
@@ -33,7 +33,7 @@ Thành phần sở hữu đã chốt cho G0–G1 ở phase thiết kế: mỗi s
 | F4.2a–b Giữ, nhả tồn | inventory | 1 | N5, N16, SIM-10 | Reservation, idempotent consumer | [ADR-0007](../adr/0007-stock-balance-plus-ledger-in-one-transaction.md) | | Chưa làm |
 | F4.2c Trừ tồn thật | inventory, fulfillment, order | 4 | N16 | Idempotent theo sự kiện đến trước | | | Chưa làm |
 | F4.3a Sổ cái | inventory | 1 | N16 | Event sourcing giới hạn, kiểm bất biến | [ADR-0007](../adr/0007-stock-balance-plus-ledger-in-one-transaction.md) | | Chưa làm |
-| F5.1a Danh sách đơn | order (+ read model) | 1 | N17 | Cursor, CQRS | | | Chưa làm |
+| F5.1a Danh sách đơn | order (+ read model) | 1 (số đếm làm mới định kỳ), 2 (số đếm thời gian thực, SRS 1.6) | N17 | Cursor, CQRS | | | Chưa làm |
 | F5.2a Webhook | webhook-ingress, channel-connector | 2 | N1, N2, N15, SIM-14, SIM-15 | HMAC, ghi bền rồi trả lời, dedupe, sai thứ tự | | | Chưa làm |
 | F5.2b Kéo bù đơn | channel-connector | 1 (poll), 3 (đối soát: chỉ số đơn thiếu, chaos N4) | N4, SIM-08 | Cửa sổ chồng lấn, checkpoint | [ADR-0015](../adr/0015-marketplace-sync-as-postgres-work-queue.md) | | Chưa làm |
 | F5.2c Chuẩn hóa đơn | channel-connector, order | 1 | N13 | ACL, canonical model | [ADR-0009](../adr/0009-deterministic-ids-for-marketplace-entities.md) | | Chưa làm |
@@ -74,5 +74,5 @@ Thành phần sở hữu đã chốt cho G0–G1 ở phase thiết kế: mỗi s
 - `carrier-sim` và đơn tự vận chuyển chuyển sang P1 (F6.2), nên giai đoạn 4 chỉ làm giao hàng qua sàn.
 - Giai đoạn 1 đã có giữ tồn (F4.2a) và sổ cái (F4.3a). Lý do: chúng là nền cho mọi luồng sau, và cần có sớm để đo Oversell.
 - **(2026-11-29)** Keycloak không gửi email (SRS 1.5): bỏ xác minh email (F1.1a) và quên mật khẩu (F1.1b, thay bằng đổi mật khẩu); lời mời (F1.1d) chấp nhận bằng link có token bí mật, không cần `notification`. Mailpit không cài. Email chỉ còn ở thông báo F10.1a (giai đoạn 2, C3); cách gửi chốt ở spec G2.
-- **(2026-11-29)** Giai đoạn 0 xong ([G0-34](../.scratch/g0-platform/issues/34-g0-close-adr-0004-gate.md)). Quyết định giữ hay sửa [ADR-0004](../adr/0004-single-instance-by-default-on-homelab.md) theo bản đo RAM của G0 dời tới đầu giai đoạn 1, khi Kafka lên. Tải đăng nhập Keycloak và RAM của Mailpit không đo (`wontfix`, chủ repo chốt 2026-11-29): không gắn case backend nào.
+- **(2026-11-29)** Giai đoạn 0 xong ([G0-34](../.scratch/g0-platform/issues/34-g0-close-adr-0004-gate.md)). Quyết định giữ hay sửa [ADR-0004](../adr/0004-single-instance-by-default-on-homelab.md) theo bản đo RAM của G0 dời tới đầu giai đoạn 1, khi Kafka lên. **(Sửa 2026-11-29)** Đã quyết ngay sau đó: giữ ADR-0004, sửa con số ([bản ghi G0 mục 13](../experiments/2026-11-g0.md#13-rà-ram-và-đặt-lại-limit-2026-11-29)); Kafka đo lại ở đầu G1 ([spec G1](../.scratch/g1-core-sync/spec.md)). Tải đăng nhập Keycloak và RAM của Mailpit không đo (`wontfix`, chủ repo chốt 2026-11-29): không gắn case backend nào.
 - **(2026-11-15)** Phần hạ tầng sâu của giai đoạn 0 xếp sang giai đoạn 7, gồm cả backup `pg-main` (N10 phần archive WAL và base backup). Danh sách ở [spec G0](../.scratch/g0-platform/spec.md) mục "Sửa phạm vi 2026-11-15". N9, N10, N15 vẫn đo ở giai đoạn 7 như bảng mục 2.
