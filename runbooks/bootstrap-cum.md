@@ -21,7 +21,7 @@ Theo [homelab-hyperv.md](../../platform/docs/homelab-hyperv.md) trong repo `plat
 | Windows, Hyper-V, vSwitch `LabNAT` + WinNAT | 1, 2 | `Get-NetNat` có đúng một mạng 10.20.0.0/24 |
 | Golden image Debian 12, các VM | 3, 4 | 4 VM bật theo thứ tự `gw` → `k8s-cp` → worker, RAM cố định (tắt Dynamic Memory) |
 | `gw`: Tailscale subnet router | 5 | Từ Mac `ping 10.20.0.10` qua tailnet |
-| kubeadm, Calico (bỏ Goldmane, Whisker), 2 worker, gỡ taint `k8s-cp`, duyệt CSR kubelet, `systemReserved`/`kubeReserved` | 7.1–7.6 | `kubectl get nodes`: 3 node `Ready`; `rollout restart deploy/coredns` để 2 pod CoreDNS nằm ở 2 node khác nhau |
+| kubeadm, Calico (bỏ Goldmane, Whisker), 2 worker, gỡ taint `k8s-cp`, duyệt CSR kubelet, `systemReserved` | 7.1–7.6 | `kubectl get nodes`: 3 node `Ready`; `rollout restart deploy/coredns` để 2 pod CoreDNS nằm ở 2 node khác nhau |
 | kubeconfig, local-path, metrics-server, MetalLB | 8.1–8.5 | `kubectl top nodes` có số; Service LoadBalancer thử nhận IP trong 10.20.0.200–250 |
 | DNS `lab.internal` (dnsmasq trên `gw`), Mac dùng `gw` cho `lab.internal` | 8.7 | `dig +short hello.lab.internal @10.20.0.5` → `10.20.0.200` |
 | Root CA của lab tin trên Mac | 8.8 | Chỉ làm lần đầu; dựng lại cụm thì bỏ qua |
