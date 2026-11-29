@@ -15,7 +15,7 @@ Một deployable `sim-core` + `dialect-shopee` (JPA, DB `marketplace_sim`, khôn
 - [x] Refresh token đã dùng bị từ chối; access cũ còn dùng được trong 5 phút.
 - [x] Đóng hoặc ghi giả định AS-xx cho điểm `redirect_uri` có chứa `workspaceId`.
 - [x] Seed 5.000 shop không lỗi.
-- [ ] CI xanh, image lên GHCR.
+- [x] CI xanh, image lên GHCR.
 
 ## Comments
 
@@ -28,4 +28,9 @@ Một deployable `sim-core` + `dialect-shopee` (JPA, DB `marketplace_sim`, khôn
 - Cho ticket 15: route của `edge` phải chuyển cả `/auth` (gồm `/auth/confirm`) lẫn `/api/v2/`, không chuyển `/admin/` (cổng 8082). Job deploy trong `ci.yml` chưa thêm, ticket 15 thêm cùng `gitops/envs/lab/marketplace-sim`.
 - Cho ticket 17: Shopee thật có hai host (trang ủy quyền `open.shopee.com`, API `partner.shopeemobile.com`), adapter cần hai base URL.
 - Review hai trục (chuẩn, spec) tìm ra lỗi vượt cổng admin bằng path mã hóa (`/%61dmin/…`); đã tái hiện bằng test rồi sửa.
+
+**2026-11-29 (Claude)**: chủ repo đồng ý tạo repo và push. Tạo [`commerce-hub-marketplace-sim`](https://github.com/hoangduoc0603/commerce-hub-marketplace-sim) bằng `repo-bootstrap.sh`, `repo-audit.sh --local` PASS mọi mục trừ "license MIT (GitHub nhận diện)" (repo còn rỗng; PASS sau push). CI lần đầu đỏ vì hai lỗi, đã sửa ở commit `5caa618`, CI lần hai [xanh](https://github.com/hoangduoc0603/commerce-hub-marketplace-sim/actions/runs/46276290199): image `ghcr.io/hoangduoc0603/commerce-hub-marketplace-sim:5caa61851a56c107dfeecca2be582ff5f6b8dcfd`, digest `sha256:bee7ea49eb50c509cfe48fae3129e0d36f29390110c97176db65482e8269fa3e`.
+
+1. 7 test SIM05 đỏ trên runner Linux, xanh trên Mac: `Instant.now()` của Linux có nano giây, `timestamptz` làm tròn về micro giây, nên ở đúng biên hạn Java và câu UPDATE có điều kiện cho kết quả khác nhau. Lỗi cũng sẽ có trên lab. Sửa: cắt `now` về micro giây; đồng hồ test có phần lẻ 999 ns để tái hiện trên Mac.
+2. `migration-guard` lỗi 128 ở lần push đầu (`event.before` là SHA toàn số 0). Sửa trong `ci.yml` của sim. **`hello` có cùng đoạn này**: service G1 nào chép CI từ `hello` sẽ đỏ ở lần push đầu.
 

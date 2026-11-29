@@ -25,6 +25,7 @@
 
 1. **Vượt cổng admin** (review tìm ra, test tái hiện rồi mới sửa): filter đầu tiên so `getRequestURI()` với `"/admin/"`, nên `POST :8080/%61dmin/apps` và `/admin;x/apps` tạo được App qua cổng sẽ ra ngoài `edge`, vì Spring MVC giải mã và bỏ path parameter trước khi chọn handler. Sửa: interceptor quyết định theo handler Spring đã chọn (`@AdminApi`), không theo chuỗi URI. Kiểm lại trên container: cả ba cách viết trả 404 ở cổng 8080.
 2. Biên 5 phút của timestamp: sim so `Instant` (có phần lẻ giây) với timestamp nguyên giây, nên request ký đúng 300 giây trước bị từ chối. Sửa: so theo giây nguyên.
+4. **Độ chính xác thời gian** (CI lần đầu tìm ra): 7 test SIM05 đỏ trên runner Linux, xanh trên Mac. `Instant.now()` của Linux có nano giây, PostgreSQL làm tròn `timestamptz` về micro giây khi lưu, nên ở đúng biên hạn token Java coi là còn hạn còn `UPDATE … expires_at > :now` thì không (và ngược lại). Sửa: `AuthorizationService` cắt `now` về micro giây; đồng hồ test cố ý có phần lẻ 999 ns, tái hiện được 7/7 trên Mac trước khi sửa.
 3. Profile migrate mở pool runtime: Hibernate nối DB lúc khởi động để dò metadata và kiểm schema, bằng chính role migrator (`CONNECTION LIMIT 2` trên lab), tranh kết nối với Flyway. Sửa: profile migrate và training run AOT đặt `ddl-auto: none`, `hibernate.boot.allow_jdbc_metadata_access: false` và dialect tường minh.
 
 ## 2. Seed 5 000 Shop (SIM-03)
@@ -49,3 +50,11 @@ Chạy image với PostgreSQL 18.7 trên mạng Docker riêng:
 - Smoke bằng script Python ký HMAC độc lập: tạo App (admin 8082) → seed 5 000 Shop → `/auth/confirm` 302 về `https://seller.test/w/abc/shops/callback?code=…` → `token/get` 200 → `get_shop_info` 200. `POST /admin/apps` trên cổng 8080 trả 404.
 - Log: 0 dòng `ERROR`; không dòng nào chứa token, code hay partner key (chỉ `request_id`).
 - RSS lúc nghỉ, không giới hạn bộ nhớ: 347 MiB. Số có ý nghĩa là RSS dưới limit 512 Mi trên lab, đo ở ticket 15.
+
+## 4. CI và GHCR
+
+- Repo [`commerce-hub-marketplace-sim`](https://github.com/hoangduoc0603/commerce-hub-marketplace-sim), tạo bằng `repo-bootstrap.sh`, `repo-audit.sh` tất cả PASS sau push.
+- Lần chạy đầu đỏ: 7 test SIM05 (mục 1, lỗi 4) và `migration-guard` lỗi 128 vì `event.before` là SHA toàn số 0 ở lần push đầu (đoạn chép từ `hello`).
+- [Lần chạy thứ hai](https://github.com/hoangduoc0603/commerce-hub-marketplace-sim/actions/runs/46276290199) xanh: `check` (66 test), Trivy trước push, `publish`, `dependency-graph`, `migration-guard`.
+- Image `linux/amd64`: `ghcr.io/hoangduoc0603/commerce-hub-marketplace-sim:5caa61851a56c107dfeecca2be582ff5f6b8dcfd`, digest `sha256:bee7ea49eb50c509cfe48fae3129e0d36f29390110c97176db65482e8269fa3e`.
+
