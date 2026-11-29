@@ -118,7 +118,7 @@ Mọi lệnh `curl` lấy bằng chứng TLS chạy với **`-q`** (bỏ qua `~/
 | Đúng phiên bản | `kubectl get crd gateways.gateway.networking.k8s.io -o jsonpath='{.metadata.annotations}'`; nhãn `helm.sh/chart` của Deployment `envoy-gateway` (Argo CD không tạo release Helm nên `helm list` rỗng) | `bundle-version: v1.6.1`, `channel: standard`; chart `gateway-helm` `v1.10.0` |
 | Gateway sẵn sàng | `kubectl -n edge get gateway edge -o jsonpath='{.status.conditions}'`; `kubectl get httproute -A` | `Accepted` và `Programmed` là `True`; mọi route `Accepted`, `ResolvedRefs` |
 | IP cố định | `kubectl -n envoy-gateway-system get svc -l app.kubernetes.io/name=envoy` | `EXTERNAL-IP` là `10.20.0.200` |
-| RAM | `kubectl top pod -n envoy-gateway-system` và `-n cert-manager` sau 24 giờ có tải k6 | Controller < 256Mi, Envoy < 128Mi, trust-manager < 64Mi; ghi số |
+| RAM | `kubectl top pod -n envoy-gateway-system` và `-n cert-manager` sau 24 giờ có tải k6 | Controller < 192Mi (hạ từ 256Mi ngày 2026-11-29, đỉnh rỗi 60Mi), Envoy < 128Mi, trust-manager < 64Mi; ghi số |
 | Chặn namespace lạ | Tạo HTTPRoute trong namespace không có nhãn | Route không `Accepted` (`NotAllowedByListeners`) |
 | HTTP → HTTPS | `curl -sI http://app.lab.internal` | `301`, `Location: https://...` |
 | DNS từ Mac | `dscacheutil -q host -a name app.lab.internal` | `10.20.0.200` |

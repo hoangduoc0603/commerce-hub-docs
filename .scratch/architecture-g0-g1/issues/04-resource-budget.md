@@ -13,6 +13,31 @@ AFK: agent tự cộng từ yêu cầu tài nguyên trong tài liệu chính th�
 
 ## Answer
 
+### Ngân sách G1 (xét lại 2026-11-29)
+
+Thay bảng "Ngân sách G0–G1 đã chốt" bên dưới (giữ lại làm lịch sử). Chốt với chủ repo sau G0-34 ([ADR-0004](../../../adr/0004-single-instance-by-default-on-homelab.md) mục Hệ quả, số đo ở [bản ghi G0 mục 13](../../../experiments/2026-11-g0.md#13-rà-ram-và-đặt-lại-limit-2026-11-29)). Cách tính: nhóm có limit lấy limit (memory request = limit); control plane và phần OS lấy phần giữ chỗ ở kubelet; phần còn lại của nhóm Cụm (không đặt limit) lấy working set đo lúc 18:37 ngày 28/11; Kafka và ứng dụng G1 lấy ngân sách vì chưa đo.
+
+| Nhóm | Thành phần (MiB) | Cũ | Mới |
+|---|---|---:|---:|
+| Node | `systemReserved` 3 × 640 (đo: phần OS ngoài pod 1 865) | 2 400 | 1 920 |
+| Cụm | Working set 4 114: apiserver 2 148 (đỉnh 2 613), etcd, controller-manager, scheduler, giữ chỗ bằng `kubeReserved` 3 Gi trên `k8s-cp`; Calico, CoreDNS, kube-proxy, MetalLB, metrics-server, local-path | 3 118 | 4 114 |
+| GitOps, bảo mật | Argo CD: application-controller **1 024**, repo-server 256, server 128, redis 64, applicationset 64. Sealed Secrets **32**; cert-manager controller 64, webhook 64, cainjector **32**; Drain Cleaner 64 (cùng Kafka) | 1 344 | 1 792 |
+| Cửa vào | Envoy Gateway **192**, Envoy 128, shutdown-manager 32, trust-manager 64 | 480 | 416 |
+| Kafka | 3 broker × 1 024 (heap 512m); Strimzi operator 384; Entity Operator topic 256 + user 256. Đo lại sau ticket 15 | 3 968 | 3 968 |
+| Schema Registry | Apicurio bỏ ([ADR-0019](../../../adr/0019-no-contracts-repo.md)) | 896 | 0 |
+| PostgreSQL | `pg-main` 1 024 (`shared_buffers` 256 MB); CNPG operator **128**; Pooler 64. Barman (sidecar 128, plugin 64) đi cùng backup ở G7 | 1 480 | 1 216 |
+| Keycloak | 1 instance **1 152**; operator 450 | 1 986 | 1 602 |
+| LGTM | Prometheus 1 024 + config-reloader 32; Alertmanager **64** + config-reloader 32; prometheus-operator **64**; kube-state-metrics **64**; node-exporter 3 × **32**; Grafana 512 + 2 sidecar × 128; Loki **320**; Tempo 512; Collector 3 × 192 | 3 472 | 3 552 |
+| Ứng dụng G1 | 6 service × 512; `marketplace-sim` 512; frontend 256; surge 512; Job Flyway 256 (`hello` gỡ khi service G1 đầu tiên lên) | 4 608 | 4 608 |
+| Eviction | 3 × 100 | 300 | 300 |
+| **Tổng** | | **24 052** | **23 488** |
+| Capacity | 3 node × 7 940 (đo; không phải 3 × 8 192) | 24 576 | 23 820 |
+| **Còn dư** | | **+524** | **+332** |
+
+Số in đậm là limit đổi ngày 2026-11-29 trong `gitops`. Nếu apiserver ở đỉnh 2 613 cùng lúc thì dư còn khoảng −130: thí nghiệm cần thêm RAM tạm scale về 0 service không liên quan, như ADR-0004 đã ghi. Chuẩn chọn limit: không dưới đỉnh working set × 1,3, làm tròn lên bội 32 Mi, chỉ cho thành phần có tải không tăng theo giai đoạn; Envoy Gateway giữ 192 vì benchmark v1.10.0 đo khoảng 134 MiB ở 10 HTTPRoute. Rà lại bằng `gitops/scripts/memory-audit.sh` sau khi Kafka lên và lúc đóng G1.
+
+### Bản chốt 2026-11-12
+
 Chốt 2026-11-12 (người dùng): **máy giữ 32 GB. Mặc định mọi service và database chạy 1 instance, giữ số lượng thành phần hạ tầng, giảm cỡ từng thành phần** → [ADR-0004](../../../adr/0004-single-instance-by-default-on-homelab.md). Số mặc định của từng thành phần, đọc ở manifest/chart đúng tag, nằm ở [tra cứu 11/2026](../../../research/2026-11-resource-budget.md). Hầu hết thành phần **không đặt** `resources`, nên mọi con số dưới đây là ước lượng **[SL, chưa đo]** và là limit memory ta tự đặt (memory request = limit theo `helm-chart.md`).
 
 **Vì sao phải cắt:** theo đúng cỡ trong `docs/standards/` và 2 replica, tổng khoảng 34 GiB, trong khi 3 node có 24 GiB (3 × 8 GiB). Riêng hạ tầng đã khoảng 22,7 GiB. Bảng homelab cũ (~8–9 GB cho service) sai ở ba chỗ: thiếu Keycloak, LGTM, Argo CD, Apicurio, cert-manager và các operator; tính thừa Redis (G3) và OpenSearch (G6), vốn không thuộc G0–G1.
@@ -56,3 +81,4 @@ Chốt 2026-11-12 (người dùng): **máy giữ 32 GB. Mặc định mọi serv
 - 2026-11-12: Từ ticket [12 Kiến trúc shopee-sim](12-shopee-sim.md#answer): `shopee-sim` 512 Mi đổi tên thành `marketplace-sim`. Ở G2 tiktok-sim chạy chung pod này, nên không tốn thêm RAM. Simulator dùng thêm một database `marketplace_sim` trên `pg-main`.
 - 2026-11-13: Từ ticket [16 Cửa vào cụm](16-cluster-entry.md#answer): thêm Envoy Gateway và trust-manager, khoảng **480 MiB** (Envoy Gateway controller 256, Envoy proxy 128, shutdown-manager 32, trust-manager 64). Phần dư còn khoảng **520 MiB** thay vì 1 000 ([ADR-0013](../../../adr/0013-gateway-api-envoy-gateway-shared-edge.md)); phải đo ở G0. Mailpit chạy trên `gw` (systemd, `MemoryMax=128M`), không tốn RAM của cụm nhưng cộng thêm vào `gw` 2 GB.
 - 2026-11-29: Từ ticket [G0-34](../../g0-platform/issues/34-g0-close-adr-0004-gate.md) ([bản ghi G0 mục 12](../../../experiments/2026-11-g0.md#12-đóng-g0-cổng-ra-ram-toàn-cụm-rss-của-hello)), đo một lần, chưa có Kafka. Lệch so với bảng: capacity thật 23 820 MiB (không phải 24 576); `kube-apiserver` 2,1 GiB (bảng 700); nhóm Node 3 856 MiB working set (bảng 2 400); controller Argo CD nâng 768 Mi vì OOMKilled (bảng 512); LGTM 3 984 (bảng 3 472); Apicurio bỏ (−896); Barman chưa có (−192). JVM 512 Mi đủ cho `hello`, `MaxRAMPercentage` chốt 50. Bảng chưa sửa: quyết định giữ hay sửa ADR-0004 dời tới đầu G1, khi Kafka lên.
+- 2026-11-29: Xét lại sau G0-34 (chủ repo chốt qua grilling): bảng mới ở mục "Ngân sách G1 (xét lại 2026-11-29)". Hạ limit 10 thành phần (bớt 1 016 MiB), controller Argo CD lên 1 Gi, nhóm Node tính theo phần OS ngoài pod, `systemReserved`/`kubeReserved` ở kubelet. Dư +332 MiB.
