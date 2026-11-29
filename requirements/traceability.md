@@ -64,7 +64,7 @@ Thành phần sở hữu đã chốt cho G0–G1 ở phase thiết kế: mỗi s
 
 | Giai đoạn | SIM |
 |---|---|
-| 1 | SIM-01 tới SIM-08 cho `shopee-sim` (OAuth, ký, đơn, API lấy đơn) |
+| 1 | SIM-01 tới SIM-08 cho `shopee-sim` (OAuth, ký, đơn, API lấy đơn). **SIM-01..06: code và test xong 2026-11-29, chờ CI và image trên GHCR** ([ticket 13](../.scratch/g1-core-sync/issues/13-sim-auth-token.md)): repo `simulators/marketplace-sim`, test `SIM01_…`..`SIM06_…` (bộ test tuân thủ, fixture từ [tra cứu](../research/2026-11-shopee-auth.md)), AS-11..AS-13, [bản ghi đo](../experiments/2026-11-g1-13-marketplace-sim.md). SIM-07, SIM-08: ticket 14 |
 | 2 | `tiktok-sim`; SIM-10 tới SIM-12 (tồn), SIM-14, SIM-15 (webhook), SIM-18 (người mua ảo), SIM-20 (bộ đếm), SIM-21 |
 | 3 | SIM-16, SIM-17 (giới hạn, chaos), SIM-19 (hành vi người bán), SIM-22 |
 | 4 | SIM-09 (hủy), SIM-13 (giao hàng) |

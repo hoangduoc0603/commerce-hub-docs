@@ -11,8 +11,21 @@ Một deployable `sim-core` + `dialect-shopee` (JPA, DB `marketplace_sim`, khôn
 
 ## Tiêu chí nghiệm thu
 
-- [ ] Bộ test tuân thủ `SIM01_…`..`SIM06_…`, fixture chép ví dụ tài liệu Shopee kèm URL, ngày tra, "Last Updated"; HMAC kiểm bằng vector tự tính.
-- [ ] Refresh token đã dùng bị từ chối; access cũ còn dùng được trong 5 phút.
-- [ ] Đóng hoặc ghi giả định AS-xx cho điểm `redirect_uri` có chứa `workspaceId`.
-- [ ] Seed 5.000 shop không lỗi.
+- [x] Bộ test tuân thủ `SIM01_…`..`SIM06_…`, fixture chép ví dụ tài liệu Shopee kèm URL, ngày tra, "Last Updated"; HMAC kiểm bằng vector tự tính.
+- [x] Refresh token đã dùng bị từ chối; access cũ còn dùng được trong 5 phút.
+- [x] Đóng hoặc ghi giả định AS-xx cho điểm `redirect_uri` có chứa `workspaceId`.
+- [x] Seed 5.000 shop không lỗi.
 - [ ] CI xanh, image lên GHCR.
+
+## Comments
+
+**2026-11-29 (Claude, `/implement`)**: code và test xong ở repo `simulators/marketplace-sim` (commit đầu, chưa có remote). Còn tiêu chí "CI xanh, image lên GHCR": cần tạo repo `commerce-hub-marketplace-sim` bằng `platform/scripts/github/repo-bootstrap.sh` và push, chờ chủ repo đồng ý.
+
+- Bộ test tuân thủ: 66 test (`SIM01_…`..`SIM06_…`), fixture chép nguyên văn ở `ShopeeDocFixtures` kèm URL, ngày tra, Last Updated. Vector HMAC tính độc lập bằng Python. Số đo và lỗi tìm ra: [bản ghi](../../../experiments/2026-11-g1-13-marketplace-sim.md).
+- Tài liệu Shopee đọc được bằng trình duyệt tích hợp: [tra cứu](../../../research/2026-11-shopee-auth.md). Thêm AS-11, AS-12, AS-13 vào SRS (1.8).
+- `redirect_uri` chứa `workspaceId`: **đóng**, Shopee chỉ kiểm domain. Spec G1 mục "Điểm chưa xác minh" đã gạch.
+- Ngoài phạm vi ticket nhưng cần cho chính tiêu chí của nó: `v2.shop.get_shop_info` (Shop API nhỏ nhất để kiểm access token) và link ủy quyền cũ `/api/v2/shop/auth_partner` (có ký, theo SIM-01).
+- Cho ticket 15: route của `edge` phải chuyển cả `/auth` (gồm `/auth/confirm`) lẫn `/api/v2/`, không chuyển `/admin/` (cổng 8082). Job deploy trong `ci.yml` chưa thêm, ticket 15 thêm cùng `gitops/envs/lab/marketplace-sim`.
+- Cho ticket 17: Shopee thật có hai host (trang ủy quyền `open.shopee.com`, API `partner.shopeemobile.com`), adapter cần hai base URL.
+- Review hai trục (chuẩn, spec) tìm ra lỗi vượt cổng admin bằng path mã hóa (`/%61dmin/…`); đã tái hiện bằng test rồi sửa.
+

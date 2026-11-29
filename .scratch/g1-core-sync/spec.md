@@ -475,7 +475,7 @@ G1 xong khi:
   - Hibernate 7 đã gắn connection lúc `afterBegin` hay chưa;
   - `TinkJsonProtoKeysetFormat.parseKeyset` với keyset cleartext;
   - ô `logout-sessions` với `kc_action=UPDATE_PASSWORD`;
-  - `redirect_uri` của Shopee có cho đường dẫn chứa `workspaceId` dưới domain đã đăng ký hay không (sim làm theo cách ta chọn; ghi giả định nếu chưa kiểm được);
+  - ~~`redirect_uri` của Shopee có cho đường dẫn chứa `workspaceId` dưới domain đã đăng ký hay không~~ **Đóng 2026-11-29 (ticket 13):** có, Shopee chỉ kiểm domain ([tra cứu](../../research/2026-11-shopee-auth.md#đóng-điểm-chưa-xác-minh-của-spec-g1));
   - `/.well-known/oauth-protected-resource` (từ G0-29) và `service.namespace` của Collector khi có nhiều service (từ G0-30).
 - **Rủi ro ngân sách**: bảng G1 chỉ dư khoảng 330 MiB, và âm khoảng 130 MiB nếu apiserver chạm đỉnh. Thí nghiệm cần thêm RAM thì tạm scale các service không liên quan về 0 qua Git.
 - **Đã chủ repo chốt 2026-11-29** (rà spec phát hiện, chủ repo nhận cả ba đề xuất):
