@@ -20,7 +20,7 @@ Thay bảng "Ngân sách G0–G1 đã chốt" bên dưới (giữ lại làm l�
 | Nhóm | Thành phần (MiB) | Cũ | Mới |
 |---|---|---:|---:|
 | Node | `systemReserved` 3 × 640 (đo: phần OS ngoài pod 1 865) | 2 400 | 1 920 |
-| Cụm | Working set 4 114: apiserver 2 148 (đỉnh 2 613), etcd, controller-manager, scheduler (static pod trên `k8s-cp`, chưa khai request; chốt trước Kafka); Calico, CoreDNS, kube-proxy, MetalLB, metrics-server, local-path | 3 118 | 4 114 |
+| Cụm | Working set 4 114: apiserver 2 148 (đỉnh 2 613), etcd, controller-manager, scheduler (static pod trên `k8s-cp`, khai memory request 2 560 + 256 + 192 + 64 Mi từ 2026-11-29); Calico, CoreDNS, kube-proxy, MetalLB, metrics-server, local-path | 3 118 | 4 114 |
 | GitOps, bảo mật | Argo CD: application-controller **1 024**, repo-server 256, server 128, redis 64, applicationset 64. Sealed Secrets **32**; cert-manager controller 64, webhook 64, cainjector **32**; Drain Cleaner 64 (cùng Kafka) | 1 344 | 1 792 |
 | Cửa vào | Envoy Gateway **192**, Envoy 128, shutdown-manager 32, trust-manager 64 | 480 | 416 |
 | Kafka | 3 broker × 1 024 (heap 512m); Strimzi operator 384; Entity Operator topic 256 + user 256. Đo lại sau ticket 15 | 3 968 | 3 968 |
