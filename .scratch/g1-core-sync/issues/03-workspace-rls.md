@@ -28,3 +28,53 @@ API: `POST /v1/workspaces` (tên; người tạo thành Member Role `OWNER`, Sco
 - [ ] Thiếu Workspace trong transaction cần nó thì ném exception; đổi Workspace giữa transaction bị từ chối.
 - [ ] Đóng điểm chưa xác minh "Hibernate 7 đã gắn connection lúc `afterBegin`", ghi kết quả vào ADR-0012 hoặc `db-migration.md`.
 - [ ] Profile `local` chạy hai lần không nhân dữ liệu seed.
+
+## Quyết định (chủ repo duyệt 2026-11-30)
+
+- **Role, Scope:** Role nằm ở bảng con `member_role`, FK ghép `(workspace_id, member_id)`; unique index một phần giữ tối đa một `OWNER` mỗi Workspace. Scope nằm trên `member` (boolean và `uuid[]`), vì ID Shop, Warehouse thuộc service khác nên không có FK.
+- **"Không thuộc Workspace"** khai báo ở nơi gọi, bọc ngoài method `@Transactional`. Filter không gắn chế độ này cho cả request: quên khai báo thì có exception, không phải 0 dòng.
+- **Lint SQL trong CI:** chưa thêm. Test catalog canh RLS. Xét lại khi có migration trên bảng đã có nhiều dữ liệu.
+- **Thêm ngoài tiêu chí nghiệm thu:** chặn request đồng thời vượt BR-03 (bước 9); Workspace vào MDC và span theo arc42 8.2 (bước 11).
+- Khóa của bảng `workspace` là cột `workspace_id`, không có thêm `id`, để mọi bảng theo Workspace dùng cùng một mẫu policy.
+- `GET /v1/me/workspaces` lấy ID qua `_lookup`, rồi mỗi Workspace một transaction để đọc tên và Role (ADR-0010: `_lookup` chỉ trả ID hoặc số đếm).
+- `POST /v1/workspaces` tự tạo Account nếu chưa có. Vượt BR-03 trả 409, `code` là `workspace-limit-reached`.
+- Tên Workspace dài 1–100 ký tự sau khi bỏ khoảng trắng hai đầu (SRS chưa quy định).
+- Chưa có cột trạng thái (xóa Workspace ở G4). Khi làm F1.1e, hàm đếm của BR-03 phải bỏ qua Workspace đã xóa. Cột `version` thêm ở ticket 05.
+
+## Lộ trình
+
+- [x] 1. Bảng `workspace`, `member`, `member_role` có RLS; test SQL tự gọi `set_config`, chưa dùng hook. Kiểm: `N11_…` qua PgBouncer trên cùng server connection (A rồi B, ngoài transaction, `WITH CHECK`, `nullif` với `''`, owner cũng bị lọc, FK ghép).
+- [ ] 2. Test catalog đọc `pg_class`, `pg_policy`, `pg_constraint`. Kiểm: `N11_catalog…` xanh; sửa hỏng tạm từng điều kiện thì đỏ.
+- [ ] 3. `CurrentWorkspace` bằng `ScopedValue`. Kiểm: test lồng nhau, thiếu context, "không thuộc Workspace", đổi giữa transaction bị từ chối.
+- [ ] 4. Hook `TransactionExecutionListener`; `GET /v1/me` khai báo "không thuộc Workspace". Kiểm: JPA và `JdbcClient` cùng thấy đúng Workspace qua PgBouncer, thiếu context ném exception, test cũ xanh; ghi kết quả vào ADR-0012.
+- [ ] 5. `set_config` lỗi trong `afterBegin` không rò connection. Kiểm: test tái hiện trước; sau khi sửa, số connection đang dùng của Hikari về 0.
+- [ ] 6. Hàm `SECURITY DEFINER` thuộc `workspace_lookup`. Kiểm: `workspace_app` gọi được, `PUBLIC` không; đúng chủ, có `search_path`; catalog kiểm thêm.
+- [ ] 7. `POST /v1/workspaces`, `GET /v1/me/workspaces`. Kiểm: `F1_1c_createWorkspaceMakesCreatorOwner`; tên sai trả 400.
+- [ ] 8. BR-03, lỗi nghiệp vụ có `code`. Kiểm: `BR03_sixthOwnedWorkspaceRejected`.
+- [ ] 9. Request đồng thời không vượt BR-03. Kiểm: đã có 4 Workspace, gửi nhiều request cùng lúc thì đúng một request 201, tổng là 5.
+- [ ] 10. Filter `X-Workspace-Id`, `GET /v1/workspaces/{id}`. Kiểm: `BR04_otherWorkspaceIdReturns404`, header thiếu, sai định dạng hoặc lặp trả 404; Member đúng Workspace nhận 200.
+- [ ] 11. Workspace vào MDC và span. Kiểm: log và span có đúng ID; request sau không mang ID cũ.
+- [ ] 12. Seed cho profile `local`. Kiểm: chạy hai lần vẫn một Account, một Workspace, một Owner.
+
+## Kết quả
+
+### Bước 1 (2026-11-30)
+
+Claude làm cả bước theo yêu cầu của chủ repo: migration `V202611302000__create_workspace_and_member.sql`, sáu test trong `WorkspaceIsolationTests`, database `workspace_single` (`pool_size=1`) trong PgBouncer của test, và danh sách chủ bảng trong `MigrationPrivilegeTests`.
+
+Chưa có migration: 6/6 test đỏ (`relation "workspace" does not exist`). Có migration: `./gradlew clean build --rerun-tasks` xanh, 65 test (59 cũ, 6 mới). Test so `pg_backend_pid()` để chắc chắn A và B dùng cùng server connection.
+
+Điểm chưa xác minh về `nullif` đã đóng (PostgreSQL 18.7): session mới trả `NULL`; sau transaction có `set_config(..., true)` thì trả `''`.
+
+Mỗi lần làm hỏng một điểm, đo trên bản sao repo với cùng câu SQL:
+
+| Làm hỏng | Test đỏ |
+|---|---|
+| Bỏ toàn bộ RLS | 5/6; còn xanh là test FK ghép |
+| Bỏ `FORCE` | `N11_tableOwnerIsAlsoFiltered` (`expected: 0 but was: 1`) |
+| Bỏ `nullif` | `N11_outsideTransactionSeesNoRows`, `N11_settingBecomesEmptyStringAfterTransaction` (`invalid input syntax for type uuid: ""`) |
+| `WITH CHECK (true)` | `N11_withCheckRejectsWritingAnotherWorkspace` |
+| FK chỉ có `member_id` | `N11_memberRoleCannotReferenceMemberOfAnotherWorkspace` |
+| `set_config(..., false)` | `N11_outsideTransactionSeesNoRows` (client sau đọc được dòng của A), `N11_settingBecomesEmptyStringAfterTransaction` |
+
+Với `set_config(..., false)`, `N11_workspacesDoNotMixOnSameServerConnection` vẫn xanh vì B đặt lại giá trị trước khi đọc. Rò rỉ chỉ lộ khi client sau không đặt Workspace, nên cần cả hai test.

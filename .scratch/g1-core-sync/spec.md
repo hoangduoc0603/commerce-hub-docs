@@ -471,7 +471,7 @@ G1 xong khi:
 - **Điểm chưa xác minh phải đóng trong G1**, mỗi điểm thuộc ticket tương ứng:
   - train Spring Cloud tương thích Spring Boot 4.2.0, và mã trả khi gateway quá timeout;
   - Shopee `get_order_list` và `get_item_list` (`get_item_list` chỉ cần phân trang `offset`, không cần lọc theo `update_time`), đọc bằng trình duyệt tích hợp;
-  - `nullif` với `''` trên connection PgBouncer đã từng đặt tham số;
+  - ~~`nullif` với `''` trên connection PgBouncer đã từng đặt tham số~~ **Đóng 2026-11-30 ([ticket 03](issues/03-workspace-rls.md#kết-quả)):** tham số thành `''`, nên policy cần `nullif`;
   - Hibernate 7 đã gắn connection lúc `afterBegin` hay chưa;
   - `TinkJsonProtoKeysetFormat.parseKeyset` với keyset cleartext;
   - ô `logout-sessions` với `kc_action=UPDATE_PASSWORD`;
