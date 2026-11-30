@@ -1,6 +1,6 @@
 # 02: `workspace`: khung service và Account (F1.1a, BR-01)
 
-Status: ready-for-human
+Status: resolved
 Blocked by: — (có thể bắt đầu ngay)
 Repos: services/workspace, docs
 Spec: [G1](../spec.md), mục "Quy ước chung của service G1" và "`workspace` (JPA)"
@@ -113,13 +113,13 @@ Commit `32f1cf5` (Dockerfile, `.dockerignore`, `ci.yml`, tắt plain jar) và `5
 | Image thật, arm64 trên Mac, `AOTMode=on`, PostgreSQL 18.7 (một lần) | `migrate`: áp 1 migration, thoát mã 0, không mở pool. Runtime: khởi động 1,53 s, `readyz` 200, `/v1/me` thiếu token 401 có `traceId`, `prometheus` 200. `docker stop`: mã 143, `Graceful shutdown complete`. UID 10001 |
 | AOT, image mẫu arm64 cùng cấu hình, 3 lần mỗi kiểu | Có cache 1,15–1,20 s, không cache 3,19–3,45 s (số trong comment Dockerfile) |
 | CI `32f1cf5` (run 46394549016, khoảng 4 phút 50 giây) | `check`, `migration-guard`, `dependency-graph`, `publish` xanh; 203,4 MB nén, 12 layer, `app.aot` 120,5 MB; `linux/amd64`, UID 10001, đủ nhãn OCI; tải được không cần đăng nhập |
-| CI `5987667` (run 46395467108) | Xanh; `ghcr.io/hoangduoc0603/commerce-hub-workspace@sha256:dc12c6fc8c0c9543fd74665e6c115e8e971334be8eb2a2cabae214b58f29bb1a`, 203,4 MB nén. Đây là image mới nhất |
+| CI `5987667` (run 46395467108) | Xanh; `ghcr.io/hoangduoc0603/commerce-hub-workspace@sha256:dc12c6fc8c0c9543fd74665e6c115e8e971334be8eb2a2cabae214b58f29bb1a`, 203,4 MB nén |
 | Trivy, cổng chặn HIGH/CRITICAL đã có bản vá | Không chặn ở cả hai lần CI. Code scanning còn mở 29 alert medium, 5 low (xem sau CI `32f1cf5`) |
 | Test, audit trước khi push | 44 test xanh với `--rerun-tasks` (trước `32f1cf5`), `./gradlew clean build` xanh (trước `5987667`); `repo-audit.sh` tất cả PASS trước cả hai lần push |
 
 ## Review trước khi đóng (2026-11-30)
 
-Hai lượt review độc lập (chuẩn, spec) trên toàn bộ repo tại `32f1cf5`. Claude sửa cả bảy mục theo yêu cầu của chủ repo. Viết test trước: đỏ 2/59 (R1 `expected: 403 but was: 500`, R6 `expected: 20S but was: 30S`); test mới của R4, R7 xanh ngay vì code đã đúng, chỉ thiếu test. Sau khi sửa: `./gradlew clean build --rerun-tasks` xanh, 59 test (44 cũ, 15 mới).
+Hai lượt review độc lập (chuẩn, spec) trên toàn bộ repo tại `32f1cf5`. Claude sửa cả bảy mục theo yêu cầu của chủ repo. Viết test trước: đỏ 2/59 (R1 `expected: 403 but was: 500`, R6 `expected: 20S but was: 30S`); test mới của R4, R7 xanh ngay vì code đã đúng, chỉ thiếu test. Sau khi sửa: `./gradlew clean build --rerun-tasks` xanh, 59 test (44 cũ, 15 mới). Commit `f8aca83`, `repo-audit.sh` tất cả PASS trước khi push; CI run 46397008863 xanh. Image mới nhất: `ghcr.io/hoangduoc0603/commerce-hub-workspace@sha256:e8c8aaece360fcec6197bc6bee07d874b3877e3b3635478ad2691f26ab7ca845`, 203,4 MB nén.
 
 - [x] R1. Token có `email` nhưng không có `sub` trả 500: tái hiện cả bằng token ký thật (validator của Boot không bắt buộc `sub`). `MeController` trả 403 `Token has no sub claim`. Test `F1_1a_signedTokenWithoutSubjectIsForbidden`.
 - [x] R2. Comment ở `Account.normalizeEmail` sai: `strip()` **không** bỏ U+00A0 (câu này lấy từ bài bước 5 của Claude). Sửa comment, giữ `strip()` (chủ repo giao sửa theo đề xuất này). Đã đo: bỏ U+3000, giữ U+00A0, U+2007, U+202F. Hệ quả: email dính U+00A0 ở hai đầu vẫn được lưu nguyên. Chưa kiểm Keycloak có nhận email như vậy không.
