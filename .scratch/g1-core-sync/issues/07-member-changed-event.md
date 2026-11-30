@@ -8,7 +8,7 @@ Yêu cầu: F1.2a, N12 (chuẩn bị)
 
 ## Mô tả
 
-Mỗi khi Member được tạo hoặc đổi Role, Scope, `workspace` phát `MemberChanged` lên `workspace.members`: key `workspaceId:accountId`, version `memberVersion`; trường `accountId`, `roles[]`, `shopScope`, `warehouseScope`, kèm envelope phẳng `eventId` (UUIDv7), `occurredAt`, `workspaceId`. Không mang email hay tên.
+Mỗi khi Member được tạo hoặc đổi Role, Scope, `workspace` phát `MemberChanged` lên `workspace.members`: key `workspaceId:accountId`, version `memberVersion`; trường `accountId` (ID của Account), `subject` (`sub` của JWT, để service khác so với token; [quyết định ticket 02](02-workspace-account.md)), `roles[]`, `shopScope`, `warehouseScope`, kèm envelope phẳng `eventId` (UUIDv7), `occurredAt`, `workspaceId`. Không mang email hay tên.
 
 Domain gọi port `publish(event)` trong `@Transactional`; bản G1 gửi ở `AFTER_COMMIT` (cố ý dual-write, ADR-0005; outbox ở G2). Producer `acks=all`, `enable.idempotence=true` tường minh; serializer JSON Jackson tắt type header; bật observation của Spring Kafka để `traceparent` đi trong header.
 

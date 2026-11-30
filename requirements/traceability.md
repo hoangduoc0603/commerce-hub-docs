@@ -10,7 +10,7 @@ Thành phần sở hữu đã chốt cho G0–G1 ở phase thiết kế: mỗi s
 
 | Yêu cầu | Sở hữu | Giai đoạn | NFR / SIM | Kỹ thuật trọng tâm | Thiết kế | Test | Trạng thái |
 |---|---|---|---|---|---|---|---|
-| F1.1a Đăng ký | workspace, Keycloak | 1 | N11 | OIDC. Không xác minh email, Keycloak không gửi email (SRS 1.5). Không lưu đồng ý chính sách, Keycloak image gốc (SRS 1.7) | | | Chưa làm |
+| F1.1a Đăng ký | workspace, Keycloak | 1 | N11 | OIDC. Không xác minh email, Keycloak không gửi email (SRS 1.5). Không lưu đồng ý chính sách, Keycloak image gốc (SRS 1.7) | Account tạo ở lần gọi `GET /v1/me` đầu tiên theo `sub`; JPA ([ADR-0012](../adr/0012-two-persistence-stacks-one-rls-hook.md)); quyết định ở [ticket 02 G1](../.scratch/g1-core-sync/issues/02-workspace-account.md) | `workspace`: `F1_1a_…` (`MeApiTests`, `MeConcurrencyTests`, `JwtAuthenticationTests`), `BR01_…` (`MeApiTests`) | Đang làm: có phần Account của `workspace` (ticket 02); còn đăng ký trên realm Keycloak ([ticket 08](../.scratch/g1-core-sync/issues/08-realm-g1.md)) |
 | F1.1b Đăng nhập, đổi mật khẩu | Keycloak, seller-web | 1 | | OIDC, chống brute force, đổi mật khẩu đăng xuất phiên khác (backchannel logout) | | | Chưa làm |
 | F1.1c Tạo và chuyển Workspace | workspace, gateway | 1 | N11 | Multi-tenancy, RLS | | | Chưa làm |
 | F1.1d Mời Member | workspace | 2 | | Token mời dùng một lần trong link, không gửi email (SRS 1.5) | | | Chưa làm |

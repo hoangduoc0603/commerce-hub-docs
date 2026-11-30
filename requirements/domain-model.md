@@ -1,6 +1,6 @@
 # commerce-hub: Domain model (mức khái niệm)
 
-- Phiên bản: 1.3, ngày 2026-11-29 (1.3: Account bỏ trạng thái xác minh, Invitation giữ băm token của link mời, theo SRS 1.5; 1.2: một OrderLine cho mỗi (Order, Listing), trạng thái canonical của Listing, ID tất định theo [ADR-0009](../adr/0009-deterministic-ids-for-marketplace-entities.md); 1.1: OrderInventoryState và ranh giới nhất quán của inventory, theo [ADR-0007](../adr/0007-stock-balance-plus-ledger-in-one-transaction.md))
+- Phiên bản: 1.4, ngày 2026-11-30 (1.4: Account bỏ đồng ý chính sách theo SRS 1.7, thêm subject, [ticket 02 G1](../.scratch/g1-core-sync/issues/02-workspace-account.md); 1.3: Account bỏ trạng thái xác minh, Invitation giữ băm token của link mời, theo SRS 1.5; 1.2: một OrderLine cho mỗi (Order, Listing), trạng thái canonical của Listing, ID tất định theo [ADR-0009](../adr/0009-deterministic-ids-for-marketplace-entities.md); 1.1: OrderInventoryState và ranh giới nhất quán của inventory, theo [ADR-0007](../adr/0007-stock-balance-plus-ledger-in-one-transaction.md))
 - Phạm vi: P0. Tên thực thể theo [GLOSSARY.md](../GLOSSARY.md). Quy tắc theo mã BR trong [SRS](srs.md).
 
 Tài liệu này mô tả **khái niệm và quan hệ**, chưa phải schema. Kiểu dữ liệu, bảng và index được quyết định ở phase thiết kế, trong từng service.
@@ -49,7 +49,7 @@ Ranh giới context đi theo [B1](../requirements-and-techniques.md#b1-bounded-c
 
 | Thực thể | Thuộc tính chính | Bất biến |
 |---|---|---|
-| **Account** | email (đã chuẩn hóa), thời điểm và phiên bản đồng ý chính sách | Email duy nhất (BR-01) |
+| **Account** | subject (`sub` của Keycloak), email (đã chuẩn hóa, ghi lúc tạo) | Mỗi `sub` có đúng một Account. Email duy nhất (BR-01) do Keycloak giữ |
 | **Workspace** | tên, Owner, trạng thái (`Active`, `Locked`, `Deleted` kèm thời điểm xóa), hạn mức | Có đúng một Owner, không đổi được. Owner tối đa 5 Workspace (BR-03) |
 | **Member** | Account, Workspace | Mỗi cặp (Account, Workspace) có tối đa một Member |
 | **RoleAssignment** | vai trò, phạm vi (mọi Shop / danh sách Shop; mọi Warehouse / danh sách Warehouse) | Vai trò Owner chỉ gán cho người tạo Workspace |

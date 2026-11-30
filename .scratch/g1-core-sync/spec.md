@@ -254,7 +254,7 @@ Chủ repo rà spec trước khi viết ticket, giữ lại phần dạy Java v�
 - `ListingMappingChanged` (catalog → order, key `listingId`, version `mappingVersion`): `listingId`, `shopId`, `masterSkuId` (null là chưa ghép hoặc đã bỏ ghép).
 - `OrderStockDemandChanged` (order → inventory, key `orderId`, version `orderVersion` do order tự tăng): `orderId`, `lines[]` (`orderLineId`, `masterSkuId` có thể null, `quantity` = đặt − đã hủy, bằng 0 khi Order `Cancelled`). Mang trạng thái đích của cả Order, không mang delta, không có `warehouseId`.
 - `ShortOrderChanged` (inventory → order, key `orderId`, version `stateVersion`): `orderId`, `short`.
-- `MemberChanged` (workspace → mọi service, key `workspaceId:accountId`, version `memberVersion`): `accountId` (`sub`), `roles[]` (`OWNER`, `MANAGER`, `OPERATOR`, `WAREHOUSE_KEEPER`, `ACCOUNTANT`), `shopScope` và `warehouseScope` dạng `{all, ids}`. Không mang email hay tên.
+- `MemberChanged` (workspace → mọi service, key `workspaceId:accountId`, version `memberVersion`): `accountId` (ID của Account, UUIDv7), `subject` (`sub` của JWT, để service khác so với token; thêm 2026-11-30, quyết định của [ticket 02](issues/02-workspace-account.md)), `roles[]` (`OWNER`, `MANAGER`, `OPERATOR`, `WAREHOUSE_KEEPER`, `ACCOUNTANT`), `shopScope` và `warehouseScope` dạng `{all, ids}`. Không mang email hay tên.
 - Không có ở G1: `MasterSkuChanged`, `AvailabilityChanged`, `ShopConnected`, `WorkspaceCreated`.
 
 ### Quy ước chung của service G1
