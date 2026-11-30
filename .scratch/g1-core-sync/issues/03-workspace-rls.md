@@ -45,7 +45,7 @@ API: `POST /v1/workspaces` (tên; người tạo thành Member Role `OWNER`, Sco
 
 - [x] 1. Bảng `workspace`, `member`, `member_role` có RLS; test SQL tự gọi `set_config`, chưa dùng hook. Kiểm: `N11_…` qua PgBouncer trên cùng server connection (A rồi B, ngoài transaction, `WITH CHECK`, `nullif` với `''`, owner cũng bị lọc, FK ghép).
 - [x] 2. Test catalog đọc `pg_class`, `pg_policy`, `pg_constraint`. Kiểm: `N11_catalog…` xanh; sửa hỏng tạm từng điều kiện thì đỏ.
-- [ ] 3. `CurrentWorkspace` bằng `ScopedValue`. Kiểm: test lồng nhau, thiếu context, "không thuộc Workspace", đổi giữa transaction bị từ chối.
+- [x] 3. `CurrentWorkspace` bằng `ScopedValue`. Kiểm: test lồng nhau, thiếu context, "không thuộc Workspace", đổi giữa transaction bị từ chối.
 - [ ] 4. Hook `TransactionExecutionListener`; `GET /v1/me` khai báo "không thuộc Workspace". Kiểm: JPA và `JdbcClient` cùng thấy đúng Workspace qua PgBouncer, thiếu context ném exception, test cũ xanh; ghi kết quả vào ADR-0012.
 - [ ] 5. `set_config` lỗi trong `afterBegin` không rò connection. Kiểm: test tái hiện trước; sau khi sửa, số connection đang dùng của Hikari về 0.
 - [ ] 6. Hàm `SECURITY DEFINER` thuộc `workspace_lookup`. Kiểm: `workspace_app` gọi được, `PUBLIC` không; đúng chủ, có `search_path`; catalog kiểm thêm.
@@ -83,7 +83,7 @@ Với `set_config(..., false)`, `N11_workspacesDoNotMixOnSameServerConnection` v
 
 ### Bước 2 (2026-11-30)
 
-Commit `1a24c0a`.
+Commit `1a24c0a`. CI run 46458859222 xanh, image đã lên GHCR.
 
 Claude làm cả bước theo yêu cầu của chủ repo: sáu test trong `RlsCatalogTests`. Test tự tìm bảng trong catalog và chỉ liệt kê ngoại lệ (`account`, `flyway_schema_history`), nên bảng mới bị kiểm mà không phải sửa test. Schema đã đúng nên test xanh ngay lần đầu; `./gradlew clean build --rerun-tasks` xanh, 71 test (65 cũ, 6 mới).
 
@@ -102,3 +102,17 @@ Mỗi lần làm hỏng một điểm, đo trên bản sao repo bằng migration
 | `workspace_app` có `BYPASSRLS`, hoặc là thành viên của `workspace_lookup` | `LoginRolesCannotBypassRls` |
 
 Với role hiện tại, migration không chuyển được bảng sang `workspace_app` (`must be able to SET ROLE "workspace_app"`). Phải cấp thêm quyền trong `workspace-roles.sql` mới tạo được lỗi này. Test chỉ kiểm role trong Testcontainers; role trên lab kiểm ở ticket 06.
+
+### Bước 3 (2026-12-01)
+
+Commit `be07494`. Chủ repo làm 3.1–3.3 (khung class, 11 test, `ScopedValue`); Claude làm 3.4 (chặn đổi giữa transaction) theo yêu cầu, và thêm ký tự xuống dòng ở cuối `CurrentWorkspace.java`.
+
+| Giai đoạn | Kết quả của 11 test |
+|---|---|
+| Khung rỗng (đo trên bản sao repo) | 11 đỏ |
+| Có `ScopedValue`, chưa kiểm transaction (code của chủ repo) | 2 đỏ: `N11_switchingWorkspaceInsideTransactionIsRejected`, `N11_leavingWorkspaceInsideTransactionIsRejected` |
+| Có kiểm `isActualTransactionActive()` | 11 xanh |
+
+`./gradlew clean build --rerun-tasks` xanh, 82 test (71 cũ, 11 mới). Chưa có code nào của app gọi `CurrentWorkspace`.
+
+Chặn ở `CurrentWorkspace`, không ở hook: method `@Transactional` tham gia transaction có sẵn (`REQUIRED`) thì Spring không gọi `TransactionExecutionListener`. Luồng khác (executor) không kế thừa giá trị, nên đọc ở đó thì ném exception.
