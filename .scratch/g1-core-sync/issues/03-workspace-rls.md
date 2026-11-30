@@ -44,7 +44,7 @@ API: `POST /v1/workspaces` (tên; người tạo thành Member Role `OWNER`, Sco
 ## Lộ trình
 
 - [x] 1. Bảng `workspace`, `member`, `member_role` có RLS; test SQL tự gọi `set_config`, chưa dùng hook. Kiểm: `N11_…` qua PgBouncer trên cùng server connection (A rồi B, ngoài transaction, `WITH CHECK`, `nullif` với `''`, owner cũng bị lọc, FK ghép).
-- [ ] 2. Test catalog đọc `pg_class`, `pg_policy`, `pg_constraint`. Kiểm: `N11_catalog…` xanh; sửa hỏng tạm từng điều kiện thì đỏ.
+- [x] 2. Test catalog đọc `pg_class`, `pg_policy`, `pg_constraint`. Kiểm: `N11_catalog…` xanh; sửa hỏng tạm từng điều kiện thì đỏ.
 - [ ] 3. `CurrentWorkspace` bằng `ScopedValue`. Kiểm: test lồng nhau, thiếu context, "không thuộc Workspace", đổi giữa transaction bị từ chối.
 - [ ] 4. Hook `TransactionExecutionListener`; `GET /v1/me` khai báo "không thuộc Workspace". Kiểm: JPA và `JdbcClient` cùng thấy đúng Workspace qua PgBouncer, thiếu context ném exception, test cũ xanh; ghi kết quả vào ADR-0012.
 - [ ] 5. `set_config` lỗi trong `afterBegin` không rò connection. Kiểm: test tái hiện trước; sau khi sửa, số connection đang dùng của Hikari về 0.
@@ -59,6 +59,8 @@ API: `POST /v1/workspaces` (tên; người tạo thành Member Role `OWNER`, Sco
 ## Kết quả
 
 ### Bước 1 (2026-11-30)
+
+Commit `a027c66`. CI run 46457258448 xanh, image đã lên GHCR.
 
 Claude làm cả bước theo yêu cầu của chủ repo: migration `V202611302000__create_workspace_and_member.sql`, sáu test trong `WorkspaceIsolationTests`, database `workspace_single` (`pool_size=1`) trong PgBouncer của test, và danh sách chủ bảng trong `MigrationPrivilegeTests`.
 
@@ -78,3 +80,25 @@ Mỗi lần làm hỏng một điểm, đo trên bản sao repo với cùng câu
 | `set_config(..., false)` | `N11_outsideTransactionSeesNoRows` (client sau đọc được dòng của A), `N11_settingBecomesEmptyStringAfterTransaction` |
 
 Với `set_config(..., false)`, `N11_workspacesDoNotMixOnSameServerConnection` vẫn xanh vì B đặt lại giá trị trước khi đọc. Rò rỉ chỉ lộ khi client sau không đặt Workspace, nên cần cả hai test.
+
+### Bước 2 (2026-11-30)
+
+Commit `1a24c0a`.
+
+Claude làm cả bước theo yêu cầu của chủ repo: sáu test trong `RlsCatalogTests`. Test tự tìm bảng trong catalog và chỉ liệt kê ngoại lệ (`account`, `flyway_schema_history`), nên bảng mới bị kiểm mà không phải sửa test. Schema đã đúng nên test xanh ngay lần đầu; `./gradlew clean build --rerun-tasks` xanh, 71 test (65 cũ, 6 mới).
+
+Policy so với chữ do `pg_get_expr` dựng lại trên PostgreSQL 18.7, không phải chữ trong migration. Nâng major PostgreSQL thì có thể phải cập nhật hằng số, sau khi so lại ý nghĩa.
+
+Mỗi lần làm hỏng một điểm, đo trên bản sao repo bằng migration tạm hoặc sửa tạm `workspace-roles.sql` (tên test bỏ tiền tố `N11_catalog`):
+
+| Làm hỏng | Test đỏ |
+|---|---|
+| `NO FORCE` trên `member` | `WorkspaceTablesEnableAndForceRls` |
+| Policy `USING (true)`, hoặc thêm một policy `USING (true)` | `WorkspaceTablesHaveExactlyTheIsolationPolicy` |
+| Thêm FK chỉ có `member_id` | `ForeignKeysToWorkspaceTablesPairWorkspaceId` |
+| Bảng mới có `workspace_id`, không có RLS | `WorkspaceTablesEnableAndForceRls`, `WorkspaceTablesHaveExactlyTheIsolationPolicy` |
+| Bảng mới không có `workspace_id` | `TableWithoutWorkspaceIdMustBeAllowed` |
+| `workspace_app` sở hữu `member`, hoặc là thành viên của `workspace_owner` | `RuntimeRoleDoesNotOwnTables` |
+| `workspace_app` có `BYPASSRLS`, hoặc là thành viên của `workspace_lookup` | `LoginRolesCannotBypassRls` |
+
+Với role hiện tại, migration không chuyển được bảng sang `workspace_app` (`must be able to SET ROLE "workspace_app"`). Phải cấp thêm quyền trong `workspace-roles.sql` mới tạo được lỗi này. Test chỉ kiểm role trong Testcontainers; role trên lab kiểm ở ticket 06.
