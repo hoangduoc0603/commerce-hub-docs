@@ -40,6 +40,7 @@ API: `POST /v1/workspaces` (tên; người tạo thành Member Role `OWNER`, Sco
 - `POST /v1/workspaces` tự tạo Account nếu chưa có. Vượt BR-03 trả 409, `code` là `workspace-limit-reached`.
 - Tên Workspace dài 1–100 ký tự sau khi bỏ khoảng trắng hai đầu (SRS chưa quy định).
 - Chưa có cột trạng thái (xóa Workspace ở G4). Khi làm F1.1e, hàm đếm của BR-03 phải bỏ qua Workspace đã xóa. Cột `version` thêm ở ticket 05.
+- **API bước 7 (chủ repo duyệt 2026-12-01):** danh sách trả `{"items": [...]}`, không trả mảng trần (quy ước chung ở [rest-api.md](../../../standards/rest-api.md)). `GET /v1/me/workspaces` chỉ đọc: chưa có Account thì trả danh sách rỗng, không tạo Account. Độ dài tên tính theo `String.length()` (đơn vị UTF-16) như `@Size`, nên một emoji thường tính là 2.
 
 ## Lộ trình
 
@@ -49,8 +50,8 @@ API: `POST /v1/workspaces` (tên; người tạo thành Member Role `OWNER`, Sco
 - [x] 4. Hook `TransactionExecutionListener`; `GET /v1/me` khai báo "không thuộc Workspace". Kiểm: JPA và `JdbcClient` cùng thấy đúng Workspace qua PgBouncer, thiếu context ném exception, test cũ xanh; ghi kết quả vào ADR-0012.
 - [x] 5. `set_config` lỗi trong `afterBegin` không rò connection. Kiểm: test tái hiện trước; sau khi sửa, số connection đang dùng của Hikari về 0.
 - [x] 6. Hàm `SECURITY DEFINER` thuộc `workspace_lookup`. Kiểm: `workspace_app` gọi được, `PUBLIC` không; đúng chủ, có `search_path`; catalog kiểm thêm.
-- [ ] 7. `POST /v1/workspaces`, `GET /v1/me/workspaces`. Kiểm: `F1_1c_createWorkspaceMakesCreatorOwner`; tên sai trả 400.
-- [ ] 8. BR-03, lỗi nghiệp vụ có `code`. Kiểm: `BR03_sixthOwnedWorkspaceRejected`.
+- [x] 7. `POST /v1/workspaces`, `GET /v1/me/workspaces`. Kiểm: `F1_1c_createWorkspaceMakesCreatorOwner`; tên sai trả 400.
+- [x] 8. BR-03, lỗi nghiệp vụ có `code`. Kiểm: `BR03_sixthOwnedWorkspaceRejected`.
 - [ ] 9. Request đồng thời không vượt BR-03. Kiểm: đã có 4 Workspace, gửi nhiều request cùng lúc thì đúng một request 201, tổng là 5.
 - [ ] 10. Filter `X-Workspace-Id`, `GET /v1/workspaces/{id}`. Kiểm: `BR04_otherWorkspaceIdReturns404`, header thiếu, sai định dạng hoặc lặp trả 404; Member đúng Workspace nhận 200.
 - [ ] 11. Workspace vào MDC và span. Kiểm: log và span có đúng ID; request sau không mang ID cũ.
@@ -181,3 +182,43 @@ Mỗi lần làm hỏng một điểm của migration, đo trên bản sao repo 
 | Bỏ `REVOKE CREATE` | Chỉ test catalog đỏ |
 | Bỏ `SET ROLE workspace_owner` ở cuối | Chỉ test catalog đỏ: `REVOKE CREATE` chỉ cảnh báo `no privileges could be revoked`, quyền còn nguyên |
 | Dùng `RESET ROLE` thay `SET ROLE workspace_owner`, hoặc kết thúc file khi vẫn là `workspace_lookup` (đã `REVOKE CREATE`) | Không test nào đỏ. Migration tạm chạy ngay sau đó vẫn tạo bảng thuộc `workspace_owner`: Flyway 12.11 khôi phục role giữa các migration |
+
+### Bước 7 (2026-12-01)
+
+Commit `4f1e1be` (chung cho bước 7 và 8). Chủ repo làm phần A (tạo Workspace) và khai báo ba truy vấn trong `WorkspaceRepository`, đổi tên `findWorkspace` thành `findById`. Claude viết `WorkspaceApiTests` (13 ca) và, theo yêu cầu, phần cài đặt ba truy vấn trong `JpaWorkspaceRepository`, B2 (`findMine`) và B3 (API `GET`). Chưa có code: 13/13 ca đỏ (hai API trả 404). Có code: `./gradlew clean build --rerun-tasks` xanh, 108 test (95 cũ, 13 mới).
+
+- **Tạo:** sinh ID Workspace, gọi `CurrentWorkspace.callIn`, rồi mở một transaction cho Account (nếu chưa có), Workspace, Member và Role `OWNER`. Dùng `TransactionTemplate`, vì `@Transactional` mở transaction trước khi vào method, tức là trước `callIn`.
+- **Liệt kê:** một transaction `callOutside` lấy ID qua `lookup_workspace_ids`, rồi mỗi Workspace một transaction `callIn` để đọc tên và Role dưới RLS (N + 1 transaction). Workspace hoặc Member bị xóa giữa hai giai đoạn thì bị bỏ qua; chưa có test cho trường hợp này.
+- Account lấy từ `sub` của token. `TokenIdentity` giữ luật 403 khi thiếu `sub` hoặc `email`, dùng chung cho ba API.
+- `persist()` thay cho `save()`: entity có ID gán sẵn và chưa có `@Version`, nên `save()` sẽ gọi `merge()`. Chưa đo cách dùng `merge()`.
+- `Location` trỏ tới `GET /v1/workspaces/{id}`, có ở bước 10; tới lúc đó địa chỉ này trả 404.
+
+Mỗi lần làm hỏng một điểm, chạy 13 ca của `WorkspaceApiTests` trên bản sao repo. Ba dòng đầu đo với code cuối cùng. Các dòng sau đo với bản mẫu trước đó: cùng cách ánh xạ và luồng xử lý, khác ở chú thích, tên method, vài getter, cột `created_at` (bản cuối không ánh xạ) và cách viết `TokenIdentity`.
+
+| Làm hỏng | Kết quả |
+|---|---|
+| Thêm `@Transactional` lên `create()` | 5 đỏ; tạo Workspace trả 500, `No Workspace declared` |
+| Đọc tên và Role trong `callOutside` (`findOne`) | 2 đỏ; không có lỗi SQL, danh sách rỗng |
+| `getRoles()` trả thẳng collection của Hibernate | 2 đỏ; `GET` trả 500, `Failed to write request` |
+| Tạo Workspace trong `callOutside` | 5 đỏ; 500, `new row violates row-level security policy` |
+| Tạo Account trong transaction riêng | Chỉ `F1_1c_failedCreationLeavesNothingBehind` đỏ (`expected: 0 but was: 1`): Account còn lại dù tạo Workspace lỗi |
+| Bỏ `strip()` trong request | 2 đỏ; tên 100 ký tự kèm khoảng trắng bị 400, tên chỉ có khoảng trắng thành 500 |
+| Bỏ `@Pattern` | 2 đỏ (NUL, surrogate lẻ); log có lỗi PostgreSQL `invalid byte sequence for encoding` |
+| Bỏ `@Enumerated(EnumType.STRING)` | 13 đỏ; context không khởi động, cột là `text` nhưng Hibernate cần `smallint` |
+| Bỏ `name = "workspace_id"` ở `Member.workspaceId` | Context không khởi động: `@JoinColumn` không tìm thấy cột `workspace_id` |
+| Bỏ `@JoinColumn` của `workspace_id` | 5 đỏ; 500, `new row violates row-level security policy` |
+
+### Bước 8 (2026-12-01)
+
+Commit `4f1e1be` (chung cho bước 7 và 8). Claude làm cả bước (chủ repo giao), theo phương án khuyến nghị trong bài: `application` ném `WorkspaceLimitReachedException` (Java thuần), `ApiExceptionHandler` đổi thành 409 bằng `ProblemCode`; đã sửa `rest-api.md` theo cách này. Test: `WorkspaceLimitTests` (2 ca). Chưa có code: 2/2 đỏ (`expected: 409 but was: 201`). Có code: `./gradlew clean build --rerun-tasks` xanh, 110 test (108 cũ, 2 mới).
+
+Số Workspace sở hữu lấy từ `lookup_owned_workspace_count`, trong cùng transaction với lệnh tạo. Request đồng thời vẫn có thể vượt giới hạn: bước 9.
+
+Mỗi lần làm hỏng một điểm, chạy `WorkspaceLimitTests` trên bản sao repo có cùng code:
+
+| Làm hỏng | Kết quả |
+|---|---|
+| Đếm bằng JPQL trên `Member` thay cho hàm `_lookup` | 2 đỏ; Workspace thứ 6 trả 201, không có lỗi SQL: RLS chỉ cho thấy Workspace mới, chưa có Member nào, nên luôn đếm ra 0 |
+| Đếm mọi Workspace mà Account là Member | `BR03_onlyOwnedWorkspacesOfCallerCount` đỏ (`expected: 201 but was: 409`) |
+| Bỏ `@ExceptionHandler` | 2 đỏ; 500, log ERROR `Unhandled exception` |
+| Bỏ `@ExceptionHandler`, đặt `@ResponseStatus(CONFLICT)` lên exception | 2 đỏ; vẫn 500, vì handler của `Exception` xử lý trước |
