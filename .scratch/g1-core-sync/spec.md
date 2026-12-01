@@ -472,7 +472,7 @@ G1 xong khi:
   - train Spring Cloud tương thích Spring Boot 4.2.0, và mã trả khi gateway quá timeout;
   - Shopee `get_order_list` và `get_item_list` (`get_item_list` chỉ cần phân trang `offset`, không cần lọc theo `update_time`), đọc bằng trình duyệt tích hợp;
   - ~~`nullif` với `''` trên connection PgBouncer đã từng đặt tham số~~ **Đóng 2026-11-30 ([ticket 03](issues/03-workspace-rls.md#kết-quả)):** tham số thành `''`, nên policy cần `nullif`;
-  - Hibernate 7 đã gắn connection lúc `afterBegin` hay chưa;
+  - ~~Hibernate 7 đã gắn connection lúc `afterBegin` hay chưa~~ **Đóng 2026-12-01 ([ticket 03](issues/03-workspace-rls.md#kết-quả)):** đã gắn. `DataSourceTransactionManager` kiểm ở service `JdbcClient` đầu tiên;
   - `TinkJsonProtoKeysetFormat.parseKeyset` với keyset cleartext;
   - ô `logout-sessions` với `kc_action=UPDATE_PASSWORD`;
   - ~~`redirect_uri` của Shopee có cho đường dẫn chứa `workspaceId` dưới domain đã đăng ký hay không~~ **Đóng 2026-11-29 (ticket 13):** có, Shopee chỉ kiểm domain ([tra cứu](../../research/2026-11-shopee-auth.md#đóng-điểm-chưa-xác-minh-của-spec-g1));

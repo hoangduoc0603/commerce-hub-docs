@@ -46,7 +46,7 @@ API: `POST /v1/workspaces` (tên; người tạo thành Member Role `OWNER`, Sco
 - [x] 1. Bảng `workspace`, `member`, `member_role` có RLS; test SQL tự gọi `set_config`, chưa dùng hook. Kiểm: `N11_…` qua PgBouncer trên cùng server connection (A rồi B, ngoài transaction, `WITH CHECK`, `nullif` với `''`, owner cũng bị lọc, FK ghép).
 - [x] 2. Test catalog đọc `pg_class`, `pg_policy`, `pg_constraint`. Kiểm: `N11_catalog…` xanh; sửa hỏng tạm từng điều kiện thì đỏ.
 - [x] 3. `CurrentWorkspace` bằng `ScopedValue`. Kiểm: test lồng nhau, thiếu context, "không thuộc Workspace", đổi giữa transaction bị từ chối.
-- [ ] 4. Hook `TransactionExecutionListener`; `GET /v1/me` khai báo "không thuộc Workspace". Kiểm: JPA và `JdbcClient` cùng thấy đúng Workspace qua PgBouncer, thiếu context ném exception, test cũ xanh; ghi kết quả vào ADR-0012.
+- [x] 4. Hook `TransactionExecutionListener`; `GET /v1/me` khai báo "không thuộc Workspace". Kiểm: JPA và `JdbcClient` cùng thấy đúng Workspace qua PgBouncer, thiếu context ném exception, test cũ xanh; ghi kết quả vào ADR-0012.
 - [ ] 5. `set_config` lỗi trong `afterBegin` không rò connection. Kiểm: test tái hiện trước; sau khi sửa, số connection đang dùng của Hikari về 0.
 - [ ] 6. Hàm `SECURITY DEFINER` thuộc `workspace_lookup`. Kiểm: `workspace_app` gọi được, `PUBLIC` không; đúng chủ, có `search_path`; catalog kiểm thêm.
 - [ ] 7. `POST /v1/workspaces`, `GET /v1/me/workspaces`. Kiểm: `F1_1c_createWorkspaceMakesCreatorOwner`; tên sai trả 400.
@@ -105,7 +105,7 @@ Với role hiện tại, migration không chuyển được bảng sang `workspa
 
 ### Bước 3 (2026-12-01)
 
-Commit `be07494`. Chủ repo làm 3.1–3.3 (khung class, 11 test, `ScopedValue`); Claude làm 3.4 (chặn đổi giữa transaction) theo yêu cầu, và thêm ký tự xuống dòng ở cuối `CurrentWorkspace.java`.
+Commit `be07494`. Chủ repo làm 3.1–3.3 (khung class, 11 test, `ScopedValue`); Claude làm 3.4 (chặn đổi giữa transaction) theo yêu cầu, và thêm ký tự xuống dòng ở cuối `CurrentWorkspace.java`. CI run 46470960091 xanh, image đã lên GHCR.
 
 | Giai đoạn | Kết quả của 11 test |
 |---|---|
@@ -116,3 +116,21 @@ Commit `be07494`. Chủ repo làm 3.1–3.3 (khung class, 11 test, `ScopedValue`
 `./gradlew clean build --rerun-tasks` xanh, 82 test (71 cũ, 11 mới). Chưa có code nào của app gọi `CurrentWorkspace`.
 
 Chặn ở `CurrentWorkspace`, không ở hook: method `@Transactional` tham gia transaction có sẵn (`REQUIRED`) thì Spring không gọi `TransactionExecutionListener`. Luồng khác (executor) không kế thừa giá trị, nên đọc ở đó thì ném exception.
+
+### Bước 4 (2026-12-01)
+
+Commit `649199c`. Chủ repo làm cả bước: `WorkspaceTransactionListener`, bốn test trong `WorkspaceTransactionListenerTests`, và `callOutside` cho `GET /v1/me`. Sau review, Claude thêm chú thích và bỏ `public` ở class hook (chủ repo giao), không đổi logic. `./gradlew clean build --rerun-tasks` xanh, 86 test (82 cũ, 4 mới).
+
+Đóng điểm chưa xác minh của ADR-0012 (Boot 4.2.0, Spring 7.1.0, Hibernate 7.4.15): trong transaction của `JpaTransactionManager`, Hibernate và `JdbcClient` có cùng `pg_backend_pid()`, và cả hai chỉ thấy Workspace mà hook đặt ở `afterBegin`. Test chạy qua PgBouncer `transaction` với pool Hikari một connection, và cả transaction chỉ đọc cũng đạt. Chưa kiểm `DataSourceTransactionManager`.
+
+Đo trên bản sao repo, cùng logic:
+
+| Trạng thái | Kết quả |
+|---|---|
+| Chưa có hook | 4/4 test mới đỏ; ba test báo `new row violates row-level security policy` |
+| Có hook, `GET /v1/me` chưa khai báo | 7/86 test đỏ, đều do `GET /v1/me` trả 500 |
+| Bỏ kiểm ở `beforeBegin` (exception ném từ `afterBegin`) | Rò một connection (`expected: 0 but was: 1`) |
+| `set_config(..., false)` | Transaction `callOutside` sau đó vẫn thấy dòng của A |
+| Hook dùng `dataSource.getConnection()` | 4/4 test đỏ: chờ connection thứ hai rồi hết giờ; luồng giữ transaction dở nên các test sau báo `Cannot switch Workspace while a transaction is active` |
+
+Còn lại: `set_config` lỗi trong `afterBegin` vẫn gây rò connection, xử lý ở bước 5.
