@@ -48,7 +48,7 @@ API: `POST /v1/workspaces` (tên; người tạo thành Member Role `OWNER`, Sco
 - [x] 3. `CurrentWorkspace` bằng `ScopedValue`. Kiểm: test lồng nhau, thiếu context, "không thuộc Workspace", đổi giữa transaction bị từ chối.
 - [x] 4. Hook `TransactionExecutionListener`; `GET /v1/me` khai báo "không thuộc Workspace". Kiểm: JPA và `JdbcClient` cùng thấy đúng Workspace qua PgBouncer, thiếu context ném exception, test cũ xanh; ghi kết quả vào ADR-0012.
 - [x] 5. `set_config` lỗi trong `afterBegin` không rò connection. Kiểm: test tái hiện trước; sau khi sửa, số connection đang dùng của Hikari về 0.
-- [ ] 6. Hàm `SECURITY DEFINER` thuộc `workspace_lookup`. Kiểm: `workspace_app` gọi được, `PUBLIC` không; đúng chủ, có `search_path`; catalog kiểm thêm.
+- [x] 6. Hàm `SECURITY DEFINER` thuộc `workspace_lookup`. Kiểm: `workspace_app` gọi được, `PUBLIC` không; đúng chủ, có `search_path`; catalog kiểm thêm.
 - [ ] 7. `POST /v1/workspaces`, `GET /v1/me/workspaces`. Kiểm: `F1_1c_createWorkspaceMakesCreatorOwner`; tên sai trả 400.
 - [ ] 8. BR-03, lỗi nghiệp vụ có `code`. Kiểm: `BR03_sixthOwnedWorkspaceRejected`.
 - [ ] 9. Request đồng thời không vượt BR-03. Kiểm: đã có 4 Workspace, gửi nhiều request cùng lúc thì đúng một request 201, tổng là 5.
@@ -137,7 +137,7 @@ Commit `649199c`. Chủ repo làm cả bước: `WorkspaceTransactionListener`, 
 
 ### Bước 5 (2026-12-01)
 
-Commit `b958980`. Claude làm cả bước (chủ repo giao): `WorkspaceTransactionListenerFailureTests` (4 test) và phần dọn trong hook. `./gradlew clean build --rerun-tasks` xanh, 90 test (86 cũ, 4 mới). Trước khi sửa hook, 4/4 test mới đỏ.
+Commit `b958980`. Claude làm cả bước (chủ repo giao): `WorkspaceTransactionListenerFailureTests` (4 test) và phần dọn trong hook. `./gradlew clean build --rerun-tasks` xanh, 90 test (86 cũ, 4 mới). CI run 46568929882 xanh, image đã lên GHCR. Trước khi sửa hook, 4/4 test mới đỏ.
 
 Khi `set_config` lỗi ở `afterBegin`, hook ghi log ERROR, gọi `rollback(status)` của transaction manager, rồi ném lại lỗi gốc. Lỗi rollback chỉ được đính kèm (`addSuppressed`). Hook lấy transaction manager qua `ObjectProvider`; tiêm thẳng thì context không khởi động vì vòng phụ thuộc.
 
@@ -155,3 +155,29 @@ So bốn cách trên bản sao repo, với ba kiểu lỗi (lỗi Java, lỗi SQ
 Test bắt được cả năm cách cố ý làm hỏng: bỏ `rollback`, thay bằng `setRollbackOnly()`, chỉ ném lỗi lúc commit, để lỗi rollback che lỗi gốc, và tiêm thẳng transaction manager.
 
 Driver PostgreSQL gửi `BEGIN` cùng câu lệnh đầu tiên. Đo qua PgBouncer với `pool_size=1`: client A chỉ gọi `setAutoCommit(false)` thì client B vẫn chạy được; A chạy một câu rồi thì B phải chờ. Câu đầu tiên thường là `set_config`, nên sự cố DB hoặc PgBouncer hết server connection dễ lộ ra ở đó.
+
+### Bước 6 (2026-12-01)
+
+Commit `673c160`. Claude làm cả bước (chủ repo giao): migration `V202612011030__create_workspace_lookup_functions.sql`, ba test trong `WorkspaceLookupTests`, hai test thêm vào `RlsCatalogTests`. Chưa có migration: 5/5 test mới đỏ. Có migration: `./gradlew clean build --rerun-tasks` xanh, 95 test (90 cũ, 5 mới).
+
+- Hai hàm: `lookup_workspace_ids(uuid)` trả `SETOF uuid`, `lookup_owned_workspace_count(uuid)` trả `bigint`. Cả hai thuộc `workspace_lookup`, có `search_path = public, pg_temp`; `PUBLIC` không gọi được, `workspace_app` gọi được. Chưa có code Java nào gọi hai hàm này.
+- Hàm không biết ai đang đăng nhập: bước 7 phải lấy Account từ token, không nhận `accountId` từ request.
+- `BYPASSRLS` không thay cho `GRANT`: `workspace_lookup` được cấp `SELECT` đúng ba cột của `member` và ba cột của `member_role`. Quyền `CREATE` trên schema `public` chỉ được cấp trong lúc migration.
+- Test catalog so đúng danh sách hàm `SECURITY DEFINER`, nên thêm hàm mà chưa sửa danh sách thì test đỏ. Test kiểm kiểu trả về; nội dung trả về phải xem khi review.
+- Hàm "Workspace có dữ liệu" (spec G1) thêm khi có job cần dùng.
+
+Mỗi lần làm hỏng một điểm của migration, đo trên bản sao repo (chạy `WorkspaceLookupTests`, `RlsCatalogTests`, `MigrationPrivilegeTests`):
+
+| Làm hỏng | Kết quả |
+|---|---|
+| Bỏ `GRANT SELECT` | 4 đỏ; gọi hàm báo `permission denied for table member` |
+| Bỏ `GRANT CREATE` | Migration lỗi `permission denied for schema public` |
+| Bỏ `SET ROLE workspace_lookup` (hàm thuộc `workspace_owner`) | 4 đỏ; không có lỗi SQL, hàm trả 0 dòng và đếm ra 0 (BR-03 sẽ không chặn ai) |
+| Bỏ `SECURITY DEFINER` | 4 đỏ; hàm trả 0 dòng và đếm ra 0 |
+| Bỏ điều kiện `role = 'OWNER'` | `BR03_lookupCountsOnlyOwnedWorkspaces` (`expected: 1L but was: 3L`) |
+| `GRANT SELECT` cả bảng `member` | Chỉ test catalog đỏ |
+| Bỏ `SET search_path` | Chỉ test catalog đỏ |
+| Bỏ `REVOKE EXECUTE ... FROM PUBLIC` | Chỉ test catalog đỏ |
+| Bỏ `REVOKE CREATE` | Chỉ test catalog đỏ |
+| Bỏ `SET ROLE workspace_owner` ở cuối | Chỉ test catalog đỏ: `REVOKE CREATE` chỉ cảnh báo `no privileges could be revoked`, quyền còn nguyên |
+| Dùng `RESET ROLE` thay `SET ROLE workspace_owner`, hoặc kết thúc file khi vẫn là `workspace_lookup` (đã `REVOKE CREATE`) | Không test nào đỏ. Migration tạm chạy ngay sau đó vẫn tạo bảng thuộc `workspace_owner`: Flyway 12.11 khôi phục role giữa các migration |
