@@ -158,7 +158,7 @@ Driver PostgreSQL gửi `BEGIN` cùng câu lệnh đầu tiên. Đo qua PgBounce
 
 ### Bước 6 (2026-12-01)
 
-Commit `673c160`. Claude làm cả bước (chủ repo giao): migration `V202612011030__create_workspace_lookup_functions.sql`, ba test trong `WorkspaceLookupTests`, hai test thêm vào `RlsCatalogTests`. Chưa có migration: 5/5 test mới đỏ. Có migration: `./gradlew clean build --rerun-tasks` xanh, 95 test (90 cũ, 5 mới).
+Commit `673c160`. Claude làm cả bước (chủ repo giao): migration `V202612011030__create_workspace_lookup_functions.sql`, ba test trong `WorkspaceLookupTests`, hai test thêm vào `RlsCatalogTests`. Chưa có migration: 5/5 test mới đỏ. Có migration: `./gradlew clean build --rerun-tasks` xanh, 95 test (90 cũ, 5 mới). CI run 46596027721 xanh, image đã lên GHCR.
 
 - Hai hàm: `lookup_workspace_ids(uuid)` trả `SETOF uuid`, `lookup_owned_workspace_count(uuid)` trả `bigint`. Cả hai thuộc `workspace_lookup`, có `search_path = public, pg_temp`; `PUBLIC` không gọi được, `workspace_app` gọi được. Chưa có code Java nào gọi hai hàm này.
 - Hàm không biết ai đang đăng nhập: bước 7 phải lấy Account từ token, không nhận `accountId` từ request.
