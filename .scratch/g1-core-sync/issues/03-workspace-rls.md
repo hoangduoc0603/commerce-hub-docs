@@ -47,7 +47,7 @@ API: `POST /v1/workspaces` (tên; người tạo thành Member Role `OWNER`, Sco
 - [x] 2. Test catalog đọc `pg_class`, `pg_policy`, `pg_constraint`. Kiểm: `N11_catalog…` xanh; sửa hỏng tạm từng điều kiện thì đỏ.
 - [x] 3. `CurrentWorkspace` bằng `ScopedValue`. Kiểm: test lồng nhau, thiếu context, "không thuộc Workspace", đổi giữa transaction bị từ chối.
 - [x] 4. Hook `TransactionExecutionListener`; `GET /v1/me` khai báo "không thuộc Workspace". Kiểm: JPA và `JdbcClient` cùng thấy đúng Workspace qua PgBouncer, thiếu context ném exception, test cũ xanh; ghi kết quả vào ADR-0012.
-- [ ] 5. `set_config` lỗi trong `afterBegin` không rò connection. Kiểm: test tái hiện trước; sau khi sửa, số connection đang dùng của Hikari về 0.
+- [x] 5. `set_config` lỗi trong `afterBegin` không rò connection. Kiểm: test tái hiện trước; sau khi sửa, số connection đang dùng của Hikari về 0.
 - [ ] 6. Hàm `SECURITY DEFINER` thuộc `workspace_lookup`. Kiểm: `workspace_app` gọi được, `PUBLIC` không; đúng chủ, có `search_path`; catalog kiểm thêm.
 - [ ] 7. `POST /v1/workspaces`, `GET /v1/me/workspaces`. Kiểm: `F1_1c_createWorkspaceMakesCreatorOwner`; tên sai trả 400.
 - [ ] 8. BR-03, lỗi nghiệp vụ có `code`. Kiểm: `BR03_sixthOwnedWorkspaceRejected`.
@@ -119,7 +119,7 @@ Chặn ở `CurrentWorkspace`, không ở hook: method `@Transactional` tham gia
 
 ### Bước 4 (2026-12-01)
 
-Commit `649199c`. Chủ repo làm cả bước: `WorkspaceTransactionListener`, bốn test trong `WorkspaceTransactionListenerTests`, và `callOutside` cho `GET /v1/me`. Sau review, Claude thêm chú thích và bỏ `public` ở class hook (chủ repo giao), không đổi logic. `./gradlew clean build --rerun-tasks` xanh, 86 test (82 cũ, 4 mới).
+Commit `649199c`. Chủ repo làm cả bước: `WorkspaceTransactionListener`, bốn test trong `WorkspaceTransactionListenerTests`, và `callOutside` cho `GET /v1/me`. Sau review, Claude thêm chú thích và bỏ `public` ở class hook (chủ repo giao), không đổi logic. `./gradlew clean build --rerun-tasks` xanh, 86 test (82 cũ, 4 mới). CI run 46563295691 xanh, image đã lên GHCR.
 
 Đóng điểm chưa xác minh của ADR-0012 (Boot 4.2.0, Spring 7.1.0, Hibernate 7.4.15): trong transaction của `JpaTransactionManager`, Hibernate và `JdbcClient` có cùng `pg_backend_pid()`, và cả hai chỉ thấy Workspace mà hook đặt ở `afterBegin`. Test chạy qua PgBouncer `transaction` với pool Hikari một connection, và cả transaction chỉ đọc cũng đạt. Chưa kiểm `DataSourceTransactionManager`.
 
@@ -133,4 +133,25 @@ Commit `649199c`. Chủ repo làm cả bước: `WorkspaceTransactionListener`, 
 | `set_config(..., false)` | Transaction `callOutside` sau đó vẫn thấy dòng của A |
 | Hook dùng `dataSource.getConnection()` | 4/4 test đỏ: chờ connection thứ hai rồi hết giờ; luồng giữ transaction dở nên các test sau báo `Cannot switch Workspace while a transaction is active` |
 
-Còn lại: `set_config` lỗi trong `afterBegin` vẫn gây rò connection, xử lý ở bước 5.
+`set_config` lỗi trong `afterBegin` vẫn gây rò connection: xử lý ở bước 5.
+
+### Bước 5 (2026-12-01)
+
+Commit `b958980`. Claude làm cả bước (chủ repo giao): `WorkspaceTransactionListenerFailureTests` (4 test) và phần dọn trong hook. `./gradlew clean build --rerun-tasks` xanh, 90 test (86 cũ, 4 mới). Trước khi sửa hook, 4/4 test mới đỏ.
+
+Khi `set_config` lỗi ở `afterBegin`, hook ghi log ERROR, gọi `rollback(status)` của transaction manager, rồi ném lại lỗi gốc. Lỗi rollback chỉ được đính kèm (`addSuppressed`). Hook lấy transaction manager qua `ObjectProvider`; tiêm thẳng thì context không khởi động vì vòng phụ thuộc.
+
+So bốn cách trên bản sao repo, với ba kiểu lỗi (lỗi Java, lỗi SQL, mất kết nối) và ba cách mở transaction (`REQUIRED`; `REQUIRES_NEW` trong transaction khác; `REQUIRED` trong method `SUPPORTS`). Body gọi `persist()` rồi trả `ok`:
+
+| Cách | Body chạy | Kết quả |
+|---|---|---|
+| Ném lỗi, không dọn (bước 4) | Không | Lỗi Java và lỗi SQL: rò một connection mỗi lần; mọi luồng kết thúc rồi vẫn còn 6 connection đang mượn. Mất kết nối: không rò, vì Hikari loại connection hỏng. Với `REQUIRED`, luồng giữ transaction dở ở cả ba kiểu lỗi. Với `REQUIRES_NEW` (đo bằng lỗi SQL), code của transaction ngoài chạy nhầm trên connection của transaction trong (`25P02`) |
+| Nuốt lỗi, `setRollbackOnly()` | Có | Sạch, nhưng lỗi Java và lỗi SQL vẫn trả `ok` trong khi **không lưu gì** |
+| Nuốt lỗi, synchronization ném lại ở `beforeCommit` | Có | Sạch, nơi gọi thấy lỗi, nhưng code nghiệp vụ đã chạy khi chưa có Workspace |
+| **Rollback trong hook rồi ném lại (đã chọn)** | Không | Sạch ở cả chín trường hợp; transaction ngoài commit được |
+
+Đánh đổi: hook rollback thì Spring khôi phục phần bên ngoài một lần; hook ném lỗi thì Spring khôi phục lần nữa. Vì vậy, với `REQUIRES_NEW` và `SUPPORTS` bên ngoài, nơi gọi nhận `IllegalStateException` của lần hai thay cho lỗi gốc. Lỗi gốc nằm trong log của hook. Code hiện tại chưa dùng hai kiểu này.
+
+Test bắt được cả năm cách cố ý làm hỏng: bỏ `rollback`, thay bằng `setRollbackOnly()`, chỉ ném lỗi lúc commit, để lỗi rollback che lỗi gốc, và tiêm thẳng transaction manager.
+
+Driver PostgreSQL gửi `BEGIN` cùng câu lệnh đầu tiên. Đo qua PgBouncer với `pool_size=1`: client A chỉ gọi `setAutoCommit(false)` thì client B vẫn chạy được; A chạy một câu rồi thì B phải chờ. Câu đầu tiên thường là `set_config`, nên sự cố DB hoặc PgBouncer hết server connection dễ lộ ra ở đó.
