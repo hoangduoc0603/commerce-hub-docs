@@ -53,7 +53,7 @@ API: `POST /v1/workspaces` (tên; người tạo thành Member Role `OWNER`, Sco
 - [x] 7. `POST /v1/workspaces`, `GET /v1/me/workspaces`. Kiểm: `F1_1c_createWorkspaceMakesCreatorOwner`; tên sai trả 400.
 - [x] 8. BR-03, lỗi nghiệp vụ có `code`. Kiểm: `BR03_sixthOwnedWorkspaceRejected`.
 - [x] 9. Request đồng thời không vượt BR-03. Kiểm: đã có 4 Workspace, gửi nhiều request cùng lúc thì đúng một request 201, tổng là 5.
-- [ ] 10. Filter `X-Workspace-Id`, `GET /v1/workspaces/{id}`. Kiểm: `BR04_otherWorkspaceIdReturns404`, header thiếu, sai định dạng hoặc lặp trả 404; Member đúng Workspace nhận 200.
+- [x] 10. Filter `X-Workspace-Id`, `GET /v1/workspaces/{id}`. Kiểm: `BR04_otherWorkspaceIdReturns404`, header thiếu, sai định dạng hoặc lặp trả 404; Member đúng Workspace nhận 200.
 - [ ] 11. Workspace vào MDC và span. Kiểm: log và span có đúng ID; request sau không mang ID cũ.
 - [ ] 12. Seed cho profile `local`. Kiểm: chạy hai lần vẫn một Account, một Workspace, một Owner.
 
@@ -242,3 +242,22 @@ Mỗi lần làm hỏng một điểm, chạy `WorkspaceLimitConcurrencyTests` t
 | Bỏ `lockById`, `synchronized` trên `create()` | 2 xanh, nhưng chỉ đúng trong một JVM |
 
 So hai mức khóa (test tạm, transaction 1 giữ khóa dòng Account, transaction 2 thêm Member của Account đó vào Workspace khác, `lock_timeout` 1 giây): `FOR UPDATE` thì transaction 2 lỗi `55P03 canceling statement due to lock timeout` (FK cần `FOR KEY SHARE`); `FOR NO KEY UPDATE` thì `INSERT` chạy ngay.
+
+### Bước 10 (2026-12-03)
+
+Commit `3cd6983`, CI xanh (`check`, `dependency-graph`, `image / publish`, `migration-guard`, CodeQL). Chủ repo làm phần 1 (service: `isMember`, `findById`, tách `read`) và khung filter; Claude, theo yêu cầu, làm nốt filter, phần `SecurityConfig` và controller. Claude viết `WorkspaceAccessTests` (11 ca, trong đó một probe dưới `/v1/test/current-workspace` chỉ trả Workspace mà filter đã khai báo). Chưa có code: 9/11 đỏ (chưa có API; 404 mặc định của Spring có đường dẫn trong `detail` nên các body 404 khác nhau). Có code: `./gradlew clean build --rerun-tasks` xanh, 123 test (112 cũ, 11 mới).
+
+- Filter đứng sau `AuthorizationFilter`, áp cho mọi `/v1/**` trừ `/v1/me`, `/v1/me/workspaces`, `/v1/workspaces` (so theo đường dẫn, không theo method). Header phải có đúng một giá trị là UUID; người gọi phải là Member (kiểm thẳng DB trong `callIn(header)`). Hợp lệ thì `CurrentWorkspace.callIn` bọc phần còn lại của request.
+- Mọi 404 (không phải Member, Workspace không tồn tại, header thiếu, rỗng, không phải UUID, `a,b`, lặp) dùng chung `workspaceNotFound()`: body giống hệt nhau trừ `traceId`. Lỗi trong filter đi qua `HandlerExceptionResolver` để có Problem Details và `traceId`.
+- `GET /v1/workspaces/{id}` đọc trong Workspace của filter, không tự `callIn`: header A, đường dẫn B thì RLS trả 0 dòng, ra cùng 404.
+- Mỗi request trong Workspace tốn thêm một transaction để kiểm Member. Các service khác sẽ dựng `MemberContext` từ bản sao topic trong bộ nhớ (ADR-0008), không truy vấn DB.
+
+Mỗi lần làm hỏng một điểm, chạy `WorkspaceAccessTests`, `ProblemDetailsTests`, `WorkspaceApiTests`, `MeApiTests` (35 test) trên bản sao repo có cùng code:
+
+| Làm hỏng | Kết quả |
+|---|---|
+| Đặt filter trước `BearerTokenAuthenticationFilter` | `missingTokenReturns401BeforeWorkspaceCheck` đỏ (`expected: 401 but was: 404`) |
+| Bỏ kiểm Member trong filter | Chỉ probe đỏ (`expected: 404 but was: 200`): `GET /v1/workspaces/{id}` vẫn 404 vì service tự kiểm Member, che mất lỗi |
+| Đọc header bằng `getHeader` (giá trị đầu) | Ca "lặp header, cùng giá trị" đỏ (`expected: 404 but was: 200`) |
+| Ghi method vào ngoại lệ (`GET /v1/me`…) | `wrongMethodReturns405ProblemWithAllow` đỏ (`expected: 405 but was: 404`) |
+| Ném `workspaceNotFound()` thẳng từ filter | 11 đỏ: exception thoát khỏi filter, không được đổi thành Problem Details |
