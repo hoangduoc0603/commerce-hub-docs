@@ -52,7 +52,7 @@ API: `POST /v1/workspaces` (tên; người tạo thành Member Role `OWNER`, Sco
 - [x] 6. Hàm `SECURITY DEFINER` thuộc `workspace_lookup`. Kiểm: `workspace_app` gọi được, `PUBLIC` không; đúng chủ, có `search_path`; catalog kiểm thêm.
 - [x] 7. `POST /v1/workspaces`, `GET /v1/me/workspaces`. Kiểm: `F1_1c_createWorkspaceMakesCreatorOwner`; tên sai trả 400.
 - [x] 8. BR-03, lỗi nghiệp vụ có `code`. Kiểm: `BR03_sixthOwnedWorkspaceRejected`.
-- [ ] 9. Request đồng thời không vượt BR-03. Kiểm: đã có 4 Workspace, gửi nhiều request cùng lúc thì đúng một request 201, tổng là 5.
+- [x] 9. Request đồng thời không vượt BR-03. Kiểm: đã có 4 Workspace, gửi nhiều request cùng lúc thì đúng một request 201, tổng là 5.
 - [ ] 10. Filter `X-Workspace-Id`, `GET /v1/workspaces/{id}`. Kiểm: `BR04_otherWorkspaceIdReturns404`, header thiếu, sai định dạng hoặc lặp trả 404; Member đúng Workspace nhận 200.
 - [ ] 11. Workspace vào MDC và span. Kiểm: log và span có đúng ID; request sau không mang ID cũ.
 - [ ] 12. Seed cho profile `local`. Kiểm: chạy hai lần vẫn một Account, một Workspace, một Owner.
@@ -222,3 +222,23 @@ Mỗi lần làm hỏng một điểm, chạy `WorkspaceLimitTests` trên bản 
 | Đếm mọi Workspace mà Account là Member | `BR03_onlyOwnedWorkspacesOfCallerCount` đỏ (`expected: 201 but was: 409`) |
 | Bỏ `@ExceptionHandler` | 2 đỏ; 500, log ERROR `Unhandled exception` |
 | Bỏ `@ExceptionHandler`, đặt `@ResponseStatus(CONFLICT)` lên exception | 2 đỏ; vẫn 500, vì handler của `Exception` xử lý trước |
+
+### Bước 9 (2026-12-02)
+
+Commit `955a66f`, CI xanh (`check`, `dependency-graph`, `image / publish`, `migration-guard`). Chủ repo viết code; Claude viết `WorkspaceLimitConcurrencyTests` (2 ca, mỗi ca 10 lượt, mỗi lượt 8 request `POST /v1/workspaces` qua cổng thật, cùng xuất phát bằng `CyclicBarrier`). Chưa có code: 2/2 đỏ; có lượt 8 request đều 201 và Account sở hữu 12 Workspace (đã có 4), có lượt chưa có Account mà sở hữu 8. Có code: `./gradlew clean build --rerun-tasks` xanh, 112 test (110 cũ, 2 mới); mọi lượt đều `201=1 409=7` (đã có 4) và `201=5 409=3` (chưa có Account), tổng sở hữu 5.
+
+- `AccountRepository.lockById` với `@Lock(PESSIMISTIC_WRITE)`; Hibernate 7.4 sinh `for no key update of a1_0`. Gọi ngay sau `me()`, trước `countOwnedByAccountId`, trong cùng transaction.
+- Khóa và đếm là hai câu SQL: ở READ COMMITTED, câu đếm bắt đầu sau khi có khóa nên thấy Workspace request trước vừa commit.
+- Chưa có Account: các request chờ nhau ở `INSERT … ON CONFLICT DO NOTHING` trong `me()`, rồi lần lượt lấy khóa.
+- Chưa đặt `lock_timeout` cho câu khóa; ảnh hưởng lên Hikari pool khi một Account gửi dồn nhiều request **chưa đo**.
+
+Mỗi lần làm hỏng một điểm, chạy `WorkspaceLimitConcurrencyTests` trên bản sao repo có cùng code:
+
+| Làm hỏng | Kết quả |
+|---|---|
+| Bỏ `lockById` | 2 đỏ |
+| Đếm trước, khóa sau | 2 đỏ; có lượt 7, có lượt 12 Workspace |
+| Bỏ `lockById`, gộp khóa và đếm: `select lookup_owned_workspace_count(id) from account where id = ? for no key update` | 2 đỏ: snapshot của câu lấy trước khi chờ khóa, hàm `STABLE` dùng snapshot đó |
+| Bỏ `lockById`, `synchronized` trên `create()` | 2 xanh, nhưng chỉ đúng trong một JVM |
+
+So hai mức khóa (test tạm, transaction 1 giữ khóa dòng Account, transaction 2 thêm Member của Account đó vào Workspace khác, `lock_timeout` 1 giây): `FOR UPDATE` thì transaction 2 lỗi `55P03 canceling statement due to lock timeout` (FK cần `FOR KEY SHARE`); `FOR NO KEY UPDATE` thì `INSERT` chạy ngay.
