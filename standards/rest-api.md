@@ -1,11 +1,12 @@
-# Chuẩn: REST API của service (Problem Details, response danh sách)
+# Chuẩn: REST API của service (Problem Details, response danh sách, `Idempotency-Key`)
 
 Artifact **mức đầy đủ** (CLAUDE.md, mục Chuẩn production): API và contract của service. Quy ước gốc ở [arc42 mục 8.7](../architecture/08-crosscutting-concepts.md) và ticket 11 Q17 của [map kiến trúc](../.scratch/architecture-g0-g1/issues/11-service-template.md). File này biến quy ước đó thành checklist kèm nguồn. API viết code-first, không OpenAPI ([ADR-0019](../adr/0019-no-contracts-repo.md)).
 
 - Ngày tra: 2026-11-26 (viết cho [G0-28](../.scratch/g0-platform/issues/28-hello-problem-details.md)).
 - Phiên bản áp dụng: RFC 9457 (07/2023, thay RFC 7807), Spring Boot 4.1.2, Spring Framework 7.0.10 (`spring-webmvc`, theo BOM của Boot 4.1.2, kiểm bằng `./gradlew dependencyInsight`), Jackson 3.1.7 (`tools.jackson`), Micrometer Tracing 1.7.2.
 - Phạm vi: mọi response lỗi và response danh sách (mục "Response danh sách", từ 2026-12-01) của service Spring MVC trong `services/` và `simulators/`, kể cả template `services/hello`. Không áp cho API mô phỏng sàn trong `marketplace-sim` (dialect trả lỗi theo dạng của sàn, SIM-xx).
-- Chưa có: phân trang cursor, `Idempotency-Key`, `ETag`/`If-Match` (arc42 8.7). Nghiên cứu và bổ sung ở đầu G1.
+- Mục `Idempotency-Key`: tra 2026-12-03 (viết cho [G1-04](../.scratch/g1-core-sync/issues/04-idempotency-key.md)), theo draft-ietf-httpapi-idempotency-key-header-09 (21/11/2026, Internet-Draft, chưa là RFC), PostgreSQL 18, PgBouncer.
+- Chưa có: phân trang cursor, `ETag`/`If-Match` (arc42 8.7). Nghiên cứu và bổ sung ở ticket G1 đầu tiên dùng tới.
 
 ## Checklist
 
@@ -51,10 +52,44 @@ Artifact **mức đầy đủ** (CLAUDE.md, mục Chuẩn production): API và c
 ### Response danh sách
 - [ ] API trả danh sách bọc kết quả trong object `{"items": [...]}`, kể cả khi chưa phân trang; danh sách rỗng là `{"items": []}`. Khi thêm phân trang (arc42 8.7), `nextCursor` nằm cùng cấp với `items`, nên client cũ vẫn đọc được. Trả mảng trần thì phải đổi kiểu của cả response. Quy ước của dự án (chủ repo duyệt 2026-12-01, G1-03 bước 7), không lấy từ RFC. [arc42 8.7](../architecture/08-crosscutting-concepts.md)
 
+### `Idempotency-Key`
+
+Áp cho mọi `POST` tạo mới. Vì sao cần: client không phân biệt được "request chưa tới server" với "server đã commit nhưng response bị mất" (timeout, mạng chập chờn), nên cách an toàn duy nhất là gửi lại cùng key. Server phải nhận ra đó là lần gửi lại.
+
+**Header**
+- [ ] Header `Idempotency-Key` **không bắt buộc**: thiếu thì endpoint chạy như không có idempotency. Client của dự án (seller-web, lệnh service account ở F3.3c) luôn gửi. Muốn bắt buộc thì thiếu header trả 400 (draft §2.7). Quyết định G1-04, giống Stripe. [draft §2.7](https://datatracker.ietf.org/doc/draft-ietf-httpapi-idempotency-key-header/), [Stripe – Idempotent requests](https://docs.stripe.com/api/idempotent_requests)
+- [ ] Giá trị là Structured Field String (RFC 9651), tức chuỗi trong ngoặc kép: `Idempotency-Key: "8e03978e-40d5-43e8-bc93-6894a57f9324"`. Dự án thu hẹp thêm: 1–255 ký tự trong `%x21 / %x23-5B / %x5D-7E` (ASCII nhìn thấy được, trừ `"` và `\`), không có escape, không có khoảng trắng. Sai định dạng, hoặc có nhiều header (giá trị gộp lại không còn là một Item) thì trả 400 `about:blank`, `detail` không lặp lại giá trị đã gửi. Client sinh UUID ngẫu nhiên (`crypto.randomUUID()`) mỗi lần mở form, không sinh mỗi lần bấm gửi. [draft §2.1, §2.2, §5](https://datatracker.ietf.org/doc/draft-ietf-httpapi-idempotency-key-header/), [RFC 9651 §3.3.3](https://www.rfc-editor.org/rfc/rfc9651.html#section-3.3.3)
+- [ ] Key là **phạm vi của người gọi**, không toàn cục: khóa chính là `(workspace_id, key)`, hoặc `(account_id, key)` khi chưa có Workspace. Hai Workspace dùng trùng key thì không ảnh hưởng nhau, và không đoán key để đọc response của người khác được. [draft §5](https://datatracker.ietf.org/doc/draft-ietf-httpapi-idempotency-key-header/)
+
+**Lưu**
+- [ ] Bảng `idempotency_key` của từng service: `workspace_id`, `key`, `request_hash` (`bytea`, SHA-256), `status` (`smallint`, HTTP status của response đã lưu), `response` (`jsonb`, body), `created_at`. Khóa chính `(workspace_id, key)`, bật RLS như mọi bảng có `workspace_id` ([ADR-0010](../adr/0010-workspace-isolation-shared-schema-with-mandatory-rls.md)). Index `created_at` cho job dọn.
+- [ ] **Ghi dòng key trong cùng transaction với tài nguyên.** Transaction rollback thì cả hai cùng mất, nên không bao giờ có "key đã lưu mà tài nguyên chưa có" hay ngược lại. Không cần cột "đang xử lý": request khác không thấy được dòng chưa commit. Khóa chính là lưới cuối: hai transaction cùng key mà lọt qua bước khóa thì transaction sau vi phạm khóa chính và rollback cả tài nguyên.
+- [ ] Chỉ lưu response 2xx. Lỗi nghiệp vụ (409 hết hạn mức…) hay lỗi 5xx làm transaction rollback, nên gửi lại cùng key là chạy lại thật. Stripe thì lưu cả response 500; dự án không lưu, vì lưu thì phải ghi trong một transaction thứ hai, tách khỏi tài nguyên. [Stripe – Idempotent requests](https://docs.stripe.com/api/idempotent_requests)
+- [ ] `Location` không lưu riêng: dựng lại từ ID trong body đã lưu.
+
+**Fingerprint và mã trả**
+- [ ] `request_hash` = SHA-256 của `<METHOD> <path template>` và JSON của request **sau khi validate và chuẩn hóa** (Jackson ghi field record theo thứ tự khai báo). Không băm byte thô: hai body chỉ khác khoảng trắng hay thứ tự field là cùng một request. Có path trong hash nên dùng lại key ở endpoint khác cũng là "khác request". [draft §2.4](https://datatracker.ietf.org/doc/draft-ietf-httpapi-idempotency-key-header/)
+- [ ] Thứ tự xử lý trong transaction (sau `set_config` của RLS):
+  1. `pg_try_advisory_xact_lock(<bigint>)` trên (phạm vi, key). Không lấy được khóa thì trả **409** `idempotency-key-in-use`: request đầu còn đang chạy. Client chờ rồi gửi lại, khi đó nhận response lần đầu. [draft §2.6, §2.7](https://datatracker.ietf.org/doc/draft-ietf-httpapi-idempotency-key-header/)
+  2. Đọc dòng key. Có, cùng `request_hash`: trả lại **đúng** `status` và body đã lưu, không chạy lại thao tác. Có, khác `request_hash`: trả **422** `idempotency-key-reused`, không trả response cũ. [draft §2.6, §2.7](https://datatracker.ietf.org/doc/draft-ietf-httpapi-idempotency-key-header/)
+  3. Chưa có: chạy thao tác, rồi `INSERT` dòng key với `status` và `response`.
+- [ ] Dùng bản `_xact_`, không dùng `pg_try_advisory_lock` cấp session. Khóa `_xact_` tự nhả khi transaction kết thúc và không có lệnh nhả tay, nên không thể quên nhả. Khóa cấp session không dùng được qua PgBouncer `transaction` ("Session-level advisory locks: Never"): khóa ở lại trên server connection, và client khác dùng lại connection đó sẽ giữ khóa của người khác. [PostgreSQL 18 – 9.28.10 Advisory Lock Functions](https://www.postgresql.org/docs/18/functions-admin.html#FUNCTIONS-ADVISORY-LOCKS), [13.3.5 Advisory Locks](https://www.postgresql.org/docs/18/explicit-locking.html#ADVISORY-LOCKS), [PgBouncer – Features](https://www.pgbouncer.org/features.html)
+- [ ] Số `bigint` của khóa: 8 byte đầu của SHA-256(`<phạm vi>:<key>`), tính ở Java. Không dùng hàm băm không có trong tài liệu chính thức (`hashtext…`). Trùng hash chỉ gây 409 thừa, không gây sai dữ liệu, vì bước 2 vẫn so đúng `(phạm vi, key)`. Bản `(int, int)` có không gian khóa riêng, không chồng với bản `bigint`; tính năng khác trong service cần advisory lock thì dùng bản `(int, int)` để không va với key idempotency.
+- [ ] Hai mã lỗi là lỗi nghiệp vụ trong `ProblemCode`: `idempotency-key-in-use` (409), `idempotency-key-reused` (422). Không log ERROR (lỗi 4xx).
+
+**Giữ và dọn**
+- [ ] Giữ **ít nhất 24 giờ**. Job `@Scheduled` chạy mỗi giờ, xóa dòng có `created_at < now() - interval '24 hours'`, nên một key sống 24–25 giờ. Khi tra key không kiểm thời hạn: dòng còn là key còn hiệu lực. Sau khi bị dọn, gửi lại cùng key là một request mới. Dùng giờ của database (`now()`), không dùng giờ của pod. [draft §2.3](https://datatracker.ietf.org/doc/draft-ietf-httpapi-idempotency-key-header/), [Stripe – Idempotent requests](https://docs.stripe.com/api/idempotent_requests)
+- [ ] Bảng có RLS: job lấy danh sách Workspace có key hết hạn qua hàm `_lookup` (chỉ trả ID), rồi mỗi Workspace một transaction ([ADR-0010](../adr/0010-workspace-isolation-shared-schema-with-mandatory-rls.md), spec G1 "Hook RLS"). Một instance (ADR-0004) nên không cần khóa phân tán. Nhiều replica cùng chạy `DELETE` thì vẫn đúng, chỉ tốn thêm việc.
+
+**Ngoại lệ**
+- [ ] `workspace`, `POST /v1/workspaces` (G1-04): lúc gửi request chưa có Workspace, nên key thuộc Account. Bảng dùng `account_id` (FK `account`) thay cho `workspace_id`, toàn cục, không RLS, giống `account` và bảng phiên của BFF trong ghi chú ADR-0010. Job dọn là một câu `DELETE` ngoài Workspace. Khóa dòng Account (BR-03) đã tuần tự hóa mọi lệnh tạo của cùng Account; advisory lock vẫn cần để trả 409 thay vì bắt request trùng chờ.
+- [ ] `inventory`, "Đặt số tồn" và "Điều chỉnh" (F4.1b, ticket 31): key lưu ở cột `idempotency_key` của `ledger_entry`, unique `(workspace_id, idempotency_key)`, cùng transaction với bút toán. Trùng key thì trả lại bút toán cũ. Không có bảng `idempotency_key` riêng: bút toán đã là bản ghi chỉ thêm của chính thao tác đó ([ADR-0007](../adr/0007-stock-balance-plus-ledger-in-one-transaction.md)).
+
 ### Test
 - [ ] Test HTTP (MockMvc, `@SpringBootTest`) kiểm từng loại lỗi bằng JsonPath trên đúng tên field: `Content-Type` là `application/problem+json`, `$.type`, `$.title`, `$.status`, `$.traceId`, `$.errors[0].pointer`, `$.errors[0].detail`. Đổi tên một field trong code thì test đỏ ([ADR-0019](../adr/0019-no-contracts-repo.md)).
 - [ ] Test chứng minh không lộ: body lỗi validate không chứa giá trị đã gửi; body 500 không chứa message của exception.
 - [ ] Kiểm qua server thật (lab, `curl -i`) ít nhất một lần cho 404, 405, 400. MockMvc không chạy Tomcat hay trang `/error`.
+- [ ] `Idempotency-Key`: gửi hai lần cùng key cùng body ra một tài nguyên và hai response giống hệt (kể cả `Location`); khác body ra 422; giữ sẵn advisory lock bằng một connection khác thì request ra 409; sau request, `pg_locks` không còn advisory lock nào (bắt lỗi dùng nhầm khóa cấp session; thử lấy lại khóa không bắt được, vì PgBouncer hay giao lại đúng server connection đang giữ khóa); nhiều request song song cùng key không bao giờ tạo hai tài nguyên; dòng 25 giờ bị job xóa, dòng 23 giờ còn. Test song song chạy qua PgBouncer như các test RLS.
 
 ## Lựa chọn và phương án đã loại
 
@@ -67,6 +102,10 @@ Artifact **mức đầy đủ** (CLAUDE.md, mục Chuẩn production): API và c
 | Nguồn `traceId` | Micrometer Tracing (`spring-boot-starter-opentelemetry`), export tắt tới G0-30 | Đọc `traceparent` hoặc tự sinh ID | ID tự sinh không khớp trace thật và phải viết lại khi có tracing | [observability.md](observability.md) |
 | `type` của lỗi nghiệp vụ | `urn:commerce-hub:problem:<code>` | URL `https://…/problems/<code>` trỏ trang tài liệu | RFC cho phép URI không phân giải được, dù khuyến khích URI phân giải được: đổi URI sau này là đổi định danh, tức là thay đổi phá vỡ. Dự án không có trang tài liệu công khai cho lỗi; danh mục nằm trong repo service. Lệch có chủ đích | [RFC 9457 §3.1.1](https://www.rfc-editor.org/rfc/rfc9457.html#section-3.1.1) |
 | Status của lỗi validate | 400 | 422 | Spec G0, arc42 8.7, mặc định Spring; 422 để dành cho `Idempotency-Key` | [arc42 8.7](../architecture/08-crosscutting-concepts.md) |
+| Phát hiện request trùng đang chạy | `pg_try_advisory_xact_lock` trả 409 ngay | Để request trùng chờ khóa dòng hay khóa chính rồi trả response cũ; hai transaction (ghi `processing` trước, cập nhật sau) | Chờ thì giữ server connection của PgBouncer suốt lúc chờ, và draft yêu cầu 409. Hai transaction cần cột trạng thái, `locked_at` và cách gỡ key kẹt khi pod chết giữa chừng; một transaction thì rollback tự dọn | [draft §2.6](https://datatracker.ietf.org/doc/draft-ietf-httpapi-idempotency-key-header/), [PgBouncer – Features](https://www.pgbouncer.org/features.html) |
+| Fingerprint | SHA-256 của method, path và JSON đã chuẩn hóa | Băm byte thô của body; không có fingerprint | Byte thô coi khác khoảng trắng là khác request (422 oan). Không có fingerprint thì key dùng lại cho body khác bị trả nhầm response cũ | [draft §2.4](https://datatracker.ietf.org/doc/draft-ietf-httpapi-idempotency-key-header/) |
+| Nơi lưu key | Bảng PostgreSQL cùng transaction | Redis `SET NX` + TTL | Redis không nằm trong transaction của tài nguyên: commit DB xong mà ghi Redis lỗi (hoặc ngược lại) là có thể tạo trùng | [arc42 8.7](../architecture/08-crosscutting-concepts.md) |
+| Key của `POST /v1/workspaces` | Bảng toàn cục theo Account | Workspace ID = UUIDv5(sub, key), giữ `workspace_id` và RLS | UUIDv5 lệch ADR-0009, key đã dọn mà dùng lại thì trùng khóa chính, job dọn phải chạy theo từng Workspace | [G1-04](../.scratch/g1-core-sync/issues/04-idempotency-key.md) |
 | `instance` | Không thuộc contract | Đặt path hoặc URN có `traceId` | Spring 7.1 thôi tự điền path; `traceId` đã là định danh của lần xảy ra | [RFC 9457 §3.1.5](https://www.rfc-editor.org/rfc/rfc9457.html#section-3.1.5) |
 
 ## Bằng chứng cần có
@@ -78,9 +117,11 @@ Ghi ở mục `## Kết quả` của ticket (với `hello` là G0-28):
 | Test lỗi | `./gradlew test --tests '*GreetingApiErrorTests'` | Xanh; mỗi loại lỗi (400 validate, 400 dạng request, 404 ID, 404 path, 405, 500) có test JsonPath |
 | Test giữ tên field | Đổi tạm `traceId` hoặc `pointer` trong code, chạy test | Đỏ |
 | Trên lab | `curl -i https://hello.lab.internal/v1/greetings/<uuid lạ>`, `curl -i -X DELETE …/v1/greetings`, POST `name` 51 ký tự | `content-type: application/problem+json`, có `traceId`, 405 có header `Allow` |
+| `Idempotency-Key` (G1-04) | `./gradlew test --tests '*Idempotency*'` | Xanh; bỏ tạm advisory lock thì test 409 đỏ; bỏ tạm so `request_hash` thì test 422 đỏ |
 
 ## Nguồn
 
+- `Idempotency-Key` (tra 2026-12-03): [draft-ietf-httpapi-idempotency-key-header-09](https://datatracker.ietf.org/doc/draft-ietf-httpapi-idempotency-key-header/) (21/11/2026, §2.1–2.7, §5), [RFC 9651 – Structured Field Values](https://www.rfc-editor.org/rfc/rfc9651.html), [Stripe – Idempotent requests](https://docs.stripe.com/api/idempotent_requests), PostgreSQL 18 [Advisory Lock Functions](https://www.postgresql.org/docs/18/functions-admin.html#FUNCTIONS-ADVISORY-LOCKS) và [Advisory Locks](https://www.postgresql.org/docs/18/explicit-locking.html#ADVISORY-LOCKS), [PgBouncer – Features](https://www.pgbouncer.org/features.html)
 - [RFC 9457 – Problem Details for HTTP APIs](https://www.rfc-editor.org/rfc/rfc9457.html) (§3, 3.1, 3.2, 4, 4.2.1, 5; tra 2026-11-26), [RFC 6901 – JSON Pointer](https://www.rfc-editor.org/rfc/rfc6901), [W3C Trace Context](https://www.w3.org/TR/trace-context/)
 - Spring Framework 7.0: [Error Responses](https://docs.spring.io/spring-framework/reference/web/webmvc/mvc-ann-rest-exceptions.html), [Validation](https://docs.spring.io/spring-framework/reference/web/webmvc/mvc-controller/ann-validation.html), [`ResponseEntityExceptionHandler` v7.0.10](https://github.com/spring-projects/spring-framework/blob/v7.0.10/spring-webmvc/src/main/java/org/springframework/web/servlet/mvc/method/annotation/ResponseEntityExceptionHandler.java), [7.1 Release Notes](https://github.com/spring-projects/spring-framework/wiki/Spring-Framework-7.1-Release-Notes)
 - Spring Boot 4.1: [Error Handling](https://docs.spring.io/spring-boot/reference/web/servlet.html#web.servlet.spring-mvc.error-handling), [Testing – Using Tracing](https://docs.spring.io/spring-boot/reference/testing/spring-boot-applications.html#testing.spring-boot-applications.tracing), [`WebMvcAutoConfiguration` v4.1.2](https://github.com/spring-projects/spring-boot/blob/v4.1.2/module/spring-boot-webmvc/src/main/java/org/springframework/boot/webmvc/autoconfigure/WebMvcAutoConfiguration.java)
