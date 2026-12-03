@@ -1,6 +1,6 @@
 # 03: `workspace`: hook RLS, tạo và đọc Workspace (F1.1c, BR-03, BR-04, N11)
 
-Status: ready-for-human
+Status: resolved
 Blocked by: 02
 Repos: services/workspace, docs
 Spec: [G1](../spec.md), mục "Hook RLS", "`workspace` (JPA)", story 17–21, 30–35
@@ -20,14 +20,14 @@ API: `POST /v1/workspaces` (tên; người tạo thành Member Role `OWNER`, Sco
 
 ## Tiêu chí nghiệm thu
 
-- [ ] `F1_1c_createWorkspaceMakesCreatorOwner`: 201 kèm `Location`; `GET /v1/me/workspaces` có Workspace mới với Role `OWNER`.
-- [ ] `BR03_sixthOwnedWorkspaceRejected`: Workspace thứ 6 trả Problem Details `code` riêng.
-- [ ] `BR04_otherWorkspaceIdReturns404`: Member của A đọc Workspace B trả 404, header thiếu, sai định dạng hoặc lặp cũng 404.
-- [ ] `N11_catalog…` (tầng 1): test chạy sau Flyway trên schema thật, đỏ khi một bảng có `workspace_id` thiếu `FORCE`, policy sai mẫu, FK không ghép `workspace_id`, hoặc `workspace_app` sở hữu bảng.
-- [ ] `N11_…` (tầng 2) qua PgBouncer: Workspace A rồi B trên cùng server connection không lẫn; ngoài transaction thấy 0 dòng; `WITH CHECK` chặn ghi Workspace khác; `nullif` với `''` trên connection từng đặt tham số (đóng điểm chưa xác minh).
-- [ ] Thiếu Workspace trong transaction cần nó thì ném exception; đổi Workspace giữa transaction bị từ chối.
-- [ ] Đóng điểm chưa xác minh "Hibernate 7 đã gắn connection lúc `afterBegin`", ghi kết quả vào ADR-0012 hoặc `db-migration.md`.
-- [ ] Profile `local` chạy hai lần không nhân dữ liệu seed.
+- [x] `F1_1c_createWorkspaceMakesCreatorOwner`: 201 kèm `Location`; `GET /v1/me/workspaces` có Workspace mới với Role `OWNER`.
+- [x] `BR03_sixthOwnedWorkspaceRejected`: Workspace thứ 6 trả Problem Details `code` riêng.
+- [x] `BR04_otherWorkspaceIdReturns404`: Member của A đọc Workspace B trả 404, header thiếu, sai định dạng hoặc lặp cũng 404.
+- [x] `N11_catalog…` (tầng 1): test chạy sau Flyway trên schema thật, đỏ khi một bảng có `workspace_id` thiếu `FORCE`, policy sai mẫu, FK không ghép `workspace_id`, hoặc `workspace_app` sở hữu bảng.
+- [x] `N11_…` (tầng 2) qua PgBouncer: Workspace A rồi B trên cùng server connection không lẫn; ngoài transaction thấy 0 dòng; `WITH CHECK` chặn ghi Workspace khác; `nullif` với `''` trên connection từng đặt tham số (đóng điểm chưa xác minh).
+- [x] Thiếu Workspace trong transaction cần nó thì ném exception; đổi Workspace giữa transaction bị từ chối.
+- [x] Đóng điểm chưa xác minh "Hibernate 7 đã gắn connection lúc `afterBegin`", ghi kết quả vào ADR-0012 hoặc `db-migration.md`.
+- [x] Profile `local` chạy hai lần không nhân dữ liệu seed.
 
 ## Quyết định (chủ repo duyệt 2026-11-30)
 
@@ -293,3 +293,22 @@ Mỗi lần làm hỏng một điểm, chạy `LocalSeedTests` và `MigrateProfi
 |---|---|
 | `@Profile("local")` (bỏ `!migrate`) | `localMigrateProfileDoesNotSeed` đỏ: seed chạy trong lần migrate, pool Hikari đã mở |
 | Bỏ kiểm `findMine` | `localSeedRunsAgainWithoutDuplicating` đỏ: Account dev là Member của 3 Workspace |
+
+### Review kết ticket (2026-12-03)
+
+Commit `154169c`, CI xanh (`check`, `dependency-graph`, `image / publish`, `migration-guard`, "Push on main"). Review `f8aca83..e9f5f67` (skill `code-review`, mức high) ra 4 điểm. Claude sửa cả bốn theo yêu cầu của chủ repo, trừ điểm 2. `./gradlew clean build --rerun-tasks` xanh, 132 test (131 cũ, 1 mới).
+
+| Điểm | Xử lý |
+|---|---|
+| DB lỗi lúc filter kiểm Member: exception thoát khỏi filter, rơi xuống `/error` của Boot (không Problem Details, không `traceId`, không log ERROR của `ApiExceptionHandler`) | Đã sửa: bắt `RuntimeException` của `isMember`, chuyển cho `HandlerExceptionResolver` như 404. Test `BR04_databaseErrorDuringMemberCheckReturns500Problem` (`WorkspaceHeaderFilterFailureTests`) đỏ trước khi sửa (`Request failed unexpectedly: CannotCreateTransactionException`) |
+| `UUID.fromString` chấp nhận dạng không chuẩn như `1-1-1-1-1` | Để nguyên: vẫn phải qua kiểm Member, và dạng ngắn chỉ ứng với UUID có nhiều số 0 ở đầu mỗi nhóm, khác UUIDv7 do service sinh |
+| `LocalSeedTests` gọi lại mọi `ApplicationRunner` | Đã sửa: chỉ gọi runner seed |
+| Tên test thiếu mã yêu cầu | Đổi thành `BR04_missingTokenReturns401BeforeWorkspaceCheck`. Test seed giữ tên: story 118 của spec không có mã SRS |
+
+Nếu resolver không xử lý được exception, filter ném lại thay vì `sendError(404)` như trước, để không giấu lỗi.
+
+## Bài học
+
+- RLS không tự an toàn: mỗi lớp có một cách làm hỏng **không báo lỗi**. Thiếu `FORCE` thì chủ bảng thấy hết; `set_config(..., false)` thì Workspace rò sang client sau trên cùng server connection của PgBouncer; hàm `SECURITY DEFINER` sai chủ thì đếm ra 0 và BR-03 không chặn ai. Vì vậy cần test catalog (tầng 1) cùng test qua PgBouncer (tầng 2), và mỗi điểm đều được làm hỏng thử để thấy test đỏ.
+- Chỗ đã vấp: `@Transactional` mở transaction trước khi vào thân method, nên phải khai báo Workspace bọc ngoài (`TransactionTemplate` trong `callIn`). `afterBegin` ném exception thì Spring không trả connection. Baggage mở trong chain Spring Security rò sang request sau, nên đổi sang MDC cộng attribute high cardinality. Lỗi trong filter không tới `@RestControllerAdvice`: đã sót đường DB lỗi tới lúc review.
+- Câu chuyện kể khi phỏng vấn: **vấn đề** là cô lập dữ liệu nhiều tenant trên schema chung, chạy qua PgBouncer `transaction`, và giới hạn 5 Workspace khi có request đồng thời. **Cách làm** là `ScopedValue` cộng `TransactionExecutionListener` đặt `set_config(..., true)` ở đầu transaction; policy `nullif` ở cả `USING` và `WITH CHECK`; khóa dòng Account bằng `FOR NO KEY UPDATE` trước khi đếm. **Số đo**: 8 request đồng thời trước khi sửa tạo tới 12 Workspace, sau khi sửa mọi lượt đúng `201=1 409=7`; 132 test xanh, và mỗi điểm RLS cố ý làm hỏng đều có test đỏ đúng chỗ (bảng ở bước 1, 2, 6).
