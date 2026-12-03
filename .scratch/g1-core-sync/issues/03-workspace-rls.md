@@ -55,7 +55,7 @@ API: `POST /v1/workspaces` (tên; người tạo thành Member Role `OWNER`, Sco
 - [x] 9. Request đồng thời không vượt BR-03. Kiểm: đã có 4 Workspace, gửi nhiều request cùng lúc thì đúng một request 201, tổng là 5.
 - [x] 10. Filter `X-Workspace-Id`, `GET /v1/workspaces/{id}`. Kiểm: `BR04_otherWorkspaceIdReturns404`, header thiếu, sai định dạng hoặc lặp trả 404; Member đúng Workspace nhận 200.
 - [x] 11. Workspace vào MDC và span. Kiểm: log và span có đúng ID; request sau không mang ID cũ.
-- [ ] 12. Seed cho profile `local`. Kiểm: chạy hai lần vẫn một Account, một Workspace, một Owner.
+- [x] 12. Seed cho profile `local`. Kiểm: chạy hai lần vẫn một Account, một Workspace, một Owner.
 
 ## Kết quả
 
@@ -278,3 +278,18 @@ Mỗi lần làm hỏng một điểm, chạy `WorkspaceObservabilityTests` (và
 | Như dòng 1, chuyển filter ra sau chain bằng `FilterRegistrationBean` (order -99) | Context test RANDOM_PORT không khởi động: bean filter tạo lúc Tomcat khởi động, kéo `DataSource` lên trước khi Testcontainers cấp URL |
 | `MDC.put` không gỡ | `N12_nextRequestOnSameThreadDoesNotCarryPreviousWorkspaceId` đỏ |
 | `addLowCardinalityKeyValue` | `N12_workspaceIdIsNotAMetricLabel` đỏ: `workspace_id` thành nhãn của `http.server.requests` |
+
+### Bước 12 (2026-12-03)
+
+Commit `e9f5f67`, CI xanh (`check`, `dependency-graph`, `image / publish`, `migration-guard`, "Push on main"). Claude làm cả bước (chủ repo giao): `application-local.yaml` (`sub`, email, tên Workspace của dev) và `adapter/in/seed/LocalSeed.java` (`ApplicationRunner`, `@Profile("local & !migrate")`). Claude viết `LocalSeedTests` (2 ca) và thêm ca `local,migrate` vào `MigrateProfileTests`. Chưa có code: 2/2 ca của `LocalSeedTests` đỏ (`[Account dev] Expected size: 1 but was: 0`). Có code: `./gradlew clean build --rerun-tasks` xanh, 131 test (128 cũ, 3 mới).
+
+- Seed gọi `WorkspaceService.create` như API (tạo Account nếu chưa có, RLS, khóa BR-03), không `INSERT` tay. Idempotent bằng `findMine(subject)`: Account dev đã là Member của Workspace nào thì bỏ qua.
+- Chỉ an toàn khi chạy một instance: hai instance khởi động cùng lúc có thể cùng thấy rỗng và cùng tạo. Profile `local` chỉ dùng trên Mac.
+- Chưa chạy được bằng `bootRun`: compose chưa có database `workspace`, realm chưa có user dev có `sub` trùng `commerce-hub.local-seed.subject`. Việc này tách riêng (đề xuất session "Compose: database workspace và user dev cho seed local").
+
+Mỗi lần làm hỏng một điểm, chạy `LocalSeedTests` và `MigrateProfileTests` trên bản sao repo:
+
+| Làm hỏng | Kết quả |
+|---|---|
+| `@Profile("local")` (bỏ `!migrate`) | `localMigrateProfileDoesNotSeed` đỏ: seed chạy trong lần migrate, pool Hikari đã mở |
+| Bỏ kiểm `findMine` | `localSeedRunsAgainWithoutDuplicating` đỏ: Account dev là Member của 3 Workspace |
