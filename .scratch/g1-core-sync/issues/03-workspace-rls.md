@@ -54,7 +54,7 @@ API: `POST /v1/workspaces` (tên; người tạo thành Member Role `OWNER`, Sco
 - [x] 8. BR-03, lỗi nghiệp vụ có `code`. Kiểm: `BR03_sixthOwnedWorkspaceRejected`.
 - [x] 9. Request đồng thời không vượt BR-03. Kiểm: đã có 4 Workspace, gửi nhiều request cùng lúc thì đúng một request 201, tổng là 5.
 - [x] 10. Filter `X-Workspace-Id`, `GET /v1/workspaces/{id}`. Kiểm: `BR04_otherWorkspaceIdReturns404`, header thiếu, sai định dạng hoặc lặp trả 404; Member đúng Workspace nhận 200.
-- [ ] 11. Workspace vào MDC và span. Kiểm: log và span có đúng ID; request sau không mang ID cũ.
+- [x] 11. Workspace vào MDC và span. Kiểm: log và span có đúng ID; request sau không mang ID cũ.
 - [ ] 12. Seed cho profile `local`. Kiểm: chạy hai lần vẫn một Account, một Workspace, một Owner.
 
 ## Kết quả
@@ -261,3 +261,20 @@ Mỗi lần làm hỏng một điểm, chạy `WorkspaceAccessTests`, `ProblemDe
 | Đọc header bằng `getHeader` (giá trị đầu) | Ca "lặp header, cùng giá trị" đỏ (`expected: 404 but was: 200`) |
 | Ghi method vào ngoại lệ (`GET /v1/me`…) | `wrongMethodReturns405ProblemWithAllow` đỏ (`expected: 405 but was: 404`) |
 | Ném `workspaceNotFound()` thẳng từ filter | 11 đỏ: exception thoát khỏi filter, không được đổi thành Problem Details |
+
+### Bước 11 (2026-12-03)
+
+Commit `b36779a`, CI xanh (`check`, `dependency-graph`, `image / publish`, `migration-guard`, CodeQL). Claude làm cả bước (chủ repo giao) và viết `WorkspaceObservabilityTests` (5 ca, MockMvc nên mọi request chạy trên cùng luồng test). Chưa có code: 2/5 đỏ (log không có `workspace_id`, span HTTP không có attribute). Có code: `./gradlew clean build --rerun-tasks` xanh, 128 test (123 cũ, 5 mới).
+
+- `WorkspaceHeaderFilter`, sau khi kiểm Member: `addHighCardinalityKeyValue("workspace_id", …)` lên context observation HTTP (lấy bằng `ServerHttpObservationFilter.findObservationContext`), và `MDC.putCloseable("workspace_id", …)` bọc phần còn lại của request.
+- Lệch `observability.md` (baggage), đã ghi lý do vào chuẩn: baggage mở trong chain của Spring Security làm Workspace rò sang request sau. Span JDBC chưa mang `workspace_id`.
+
+Mỗi lần làm hỏng một điểm, chạy `WorkspaceObservabilityTests` (và `PrometheusMetricsTests` cho hai dòng cuối) trên bản sao repo:
+
+| Làm hỏng | Kết quả |
+|---|---|
+| Dùng baggage: `tracer.createBaggageInScope("workspace_id", id)` cùng `correlation.fields` và `tag-fields` | 3 đỏ: log của request sau, log sau request bị từ chối, span HTTP của request sau đều mang ID cũ |
+| Như trên, thêm `management.observations.enable.spring.security: false` | 5 xanh: lỗi rò do scope lệch thứ tự với observation của Security |
+| Như dòng 1, chuyển filter ra sau chain bằng `FilterRegistrationBean` (order -99) | Context test RANDOM_PORT không khởi động: bean filter tạo lúc Tomcat khởi động, kéo `DataSource` lên trước khi Testcontainers cấp URL |
+| `MDC.put` không gỡ | `N12_nextRequestOnSameThreadDoesNotCarryPreviousWorkspaceId` đỏ |
+| `addLowCardinalityKeyValue` | `N12_workspaceIdIsNotAMetricLabel` đỏ: `workspace_id` thành nhãn của `http.server.requests` |
