@@ -290,10 +290,10 @@ Chủ repo rà spec trước khi viết ticket, giữ lại phần dạy Java v�
 
 ### `gateway` (ticket 18)
 
-- Spring Cloud Gateway Server MVC, train mới nhất tương thích bản Spring Boot đang dùng (**chưa xác minh** train cho Boot 4.2.0), virtual thread. Sinh từ `hello`, bỏ persistence, Kafka, RLS.
+- Spring Cloud Gateway Server MVC, train mới nhất tương thích bản Spring Boot đang dùng (**đóng 2026-12-06, [ticket 09](issues/09-gateway.md#kết-quả):** Spring Cloud 2026.0.0, Gateway 5.1.0, cho Boot 4.2.x), virtual thread. Sinh từ `hello`, bỏ persistence, Kafka, RLS.
 - Mọi route bắt buộc JWT, chuyển nguyên `Authorization` và `X-Workspace-Id`. Không kiểm Member, không rate limit (G3).
-- Bảng route theo tiền tố, nằm trong values ở `gitops`: `/v1/me/**` và `/v1/workspaces/**` → workspace; `/v1/shops/**` → channel-connector; `/v1/master-skus/**` và `/v1/listings/**` → catalog; `/v1/stock-items/**` → inventory; `/v1/orders/**` → order. Path không khớp trả 404.
-- Timeout chung connect 2 s, read 10 s; quá thì 504 Problem Details (**chưa xác minh**, phải có test). Không retry, không circuit breaker. Actuator trên management port, không định tuyến.
+- Bảng route theo tiền tố, nằm trong `application.yaml` của `gateway`; values ở `gitops` chỉ đặt địa chỉ của từng backend (sửa 2026-12-07, [ticket 09](issues/09-gateway.md#quyết-định) Q1): `/v1/me/**` và `/v1/workspaces/**` → workspace; `/v1/shops/**` → channel-connector; `/v1/master-skus/**` và `/v1/listings/**` → catalog; `/v1/stock-items/**` → inventory; `/v1/orders/**` → order. Path không khớp trả 404.
+- Timeout chung connect 2 s, read 10 s; quá thì 504 Problem Details (**đóng 2026-12-07, [ticket 09](issues/09-gateway.md#kết-quả):** mặc định Gateway MVC trả 500, handler riêng đổi thành 504; có test). Không kết nối được backend thì 502 Problem Details (thêm 2026-12-07, ticket 09 Q2). Không retry, không circuit breaker. Actuator trên management port, không định tuyến.
 
 ### `channel-connector` (JdbcClient, ticket 17, ADR-0015, ADR-0016)
 
@@ -469,7 +469,7 @@ G1 xong khi:
 
   Theo [issue-tracker.md](../../agents/issue-tracker.md), ticket của chủ repo chỉ đưa vào một khái niệm mới và là `ready-for-human` có mục "Mục tiêu học"; ticket của Claude là `ready-for-agent`, không cần mục đó. Phần `gitops` của mỗi service là một ticket Claude riêng, đứng ngay trước bước deploy service đó lên lab. Vì vậy vài bước trên tách thành nhiều ticket (ví dụ hook RLS tách khỏi API Workspace, bản sao Member tách khỏi phát `MemberChanged`, hàng đợi có lease tách khỏi adapter Shopee).
 - **Điểm chưa xác minh phải đóng trong G1**, mỗi điểm thuộc ticket tương ứng:
-  - train Spring Cloud tương thích Spring Boot 4.2.0, và mã trả khi gateway quá timeout;
+  - ~~train Spring Cloud tương thích Spring Boot 4.2.0~~ **Đóng 2026-12-06 ([ticket 09](issues/09-gateway.md#kết-quả)):** 2026.0.0. ~~Mã trả khi gateway quá timeout~~ **Đóng 2026-12-07 (ticket 09):** mặc định 500, nay 504 (502 khi không kết nối được);
   - Shopee `get_order_list` và `get_item_list` (`get_item_list` chỉ cần phân trang `offset`, không cần lọc theo `update_time`), đọc bằng trình duyệt tích hợp;
   - ~~`nullif` với `''` trên connection PgBouncer đã từng đặt tham số~~ **Đóng 2026-11-30 ([ticket 03](issues/03-workspace-rls.md#kết-quả)):** tham số thành `''`, nên policy cần `nullif`;
   - ~~Hibernate 7 đã gắn connection lúc `afterBegin` hay chưa~~ **Đóng 2026-12-01 ([ticket 03](issues/03-workspace-rls.md#kết-quả)):** đã gắn. `DataSourceTransactionManager` kiểm ở service `JdbcClient` đầu tiên;

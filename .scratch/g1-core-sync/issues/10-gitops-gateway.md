@@ -7,7 +7,7 @@ Spec: [G1](../spec.md), mục "`gateway`", "`gitops` và lab"
 
 ## Mô tả
 
-Values chart `app` cho `gateway` (không DB, ClusterIP, 512 Mi, `maxRAMPercentage: 50`), bảng route trỏ tới Service trong cụm. Service chưa có thì route vẫn khai, request tới trả lỗi kết nối như thật.
+Values chart `app` cho `gateway` (không DB, ClusterIP, 512 Mi, `maxRAMPercentage: 50`), env đặt địa chỉ của từng backend trỏ tới Service trong cụm. Bảng tiền tố nằm trong `application.yaml` của `gateway` (sửa 2026-12-07, [ticket 09](09-gateway.md#quyết-định) Q1), values không khai lại. Service chưa có thì địa chỉ vẫn đặt, request tới trả 502 Problem Details như thật (ticket 09 Q2).
 
 ## Tiêu chí nghiệm thu
 
