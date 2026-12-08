@@ -3,6 +3,7 @@
 Thứ tự dựng lại toàn bộ lab tới trạng thái đóng G0: máy, cụm, Argo CD, các app hạ tầng, Keycloak, `hello`. Runbook này chỉ là **thứ tự và điểm kiểm**; lệnh chi tiết nằm ở runbook gốc của từng bước. Ticket: [G0-34](../.scratch/g0-platform/issues/34-g0-close-adr-0004-gate.md). Kiến trúc triển khai: [arc42 mục 7](../architecture/07-deployment-view.md).
 
 - Phiên bản: Kubernetes v1.37.2 (kubeadm), Argo CD v3.6.1, các thành phần theo [arc42 mục 7.2](../architecture/07-deployment-view.md#72-hạ-tầng-mức-2-namespace-và-workload).
+- **Sửa 2026-12-08 ([G1-06](../.scratch/g1-core-sync/issues/06-gitops-workspace.md)):** `hello` đã gỡ khỏi lab; service đầu tiên trên lab là `workspace` (ClusterIP, không có hostname). Chỗ nào dưới đây nói `svc-hello` thì đọc là các app `svc-*` hiện có; mục 5 kiểm theo [them-service.md](them-service.md) mục 6 thay cho `hello.lab.internal`.
 - **Chưa diễn tập trọn vẹn** (viết 2026-11-29). Từng runbook gốc đã chạy thật (bootstrap Argo CD 2026-11-14, khôi phục khóa sealing ở G0-04, Keycloak lần đầu 2026-11-26/27); thứ tự sync wave đọc từ cụm ngày 2026-11-28.
 
 ## Điều cần nhớ trước
@@ -40,7 +41,7 @@ Kiểm: `kubectl -n argocd get applications` có `argocd`, `root-lab` `Synced/He
 
 ## 3. Chờ các app hạ tầng theo sync wave
 
-Root app `root-lab` dựng mọi app trong `apps/lab/` theo sync wave (đọc lại 2026-11-28): Sealed Secrets (1), CRD Gateway API (2), cert-manager (3), Envoy Gateway và trust-manager (4), `edge` và `lab-ca` (5), CloudNativePG và kube-prometheus-stack (6), `pg-main`, Keycloak operator, Loki, Tempo, Collector (7), Keycloak và `namespaces` (8), rồi ApplicationSet `services-lab` (100) sinh `svc-hello`.
+Root app `root-lab` dựng mọi app trong `apps/lab/` theo sync wave (đọc lại 2026-11-28): Sealed Secrets (1), CRD Gateway API (2), cert-manager (3), Envoy Gateway và trust-manager (4), `edge` và `lab-ca` (5), CloudNativePG và kube-prometheus-stack (6), `pg-main`, Keycloak operator, Loki, Tempo, Collector (7), Keycloak và `namespaces` (8), rồi ApplicationSet `services-lab` (100) sinh một app `svc-<service>` cho mỗi thư mục `envs/lab/<service>/` (G0: `svc-hello`; từ G1-06: `svc-workspace`).
 
 ```bash
 kubectl -n argocd get applications -w     # chờ mọi app Synced/Healthy, trừ keycloak (cần mục 4)

@@ -5,7 +5,8 @@ Thêm database, role và mật khẩu cho một service mới trên cluster Post
 - Ticket: [G0-08](../.scratch/g0-platform/issues/08-pg-main.md). Chuẩn: [postgres-cnpg.md](../standards/postgres-cnpg.md), [db-migration.md](../standards/db-migration.md) mục "Tách quyền migrate và runtime". ADR: [0003](../adr/0003-shared-postgres-cluster.md), [0010](../adr/0010-workspace-isolation-shared-schema-with-mandatory-rls.md).
 - Phiên bản: CloudNativePG **1.30.1**, PostgreSQL **18.7**, PgBouncer 1.25.2, Argo CD 3.6.1, Sealed Secrets 0.41.2.
 - Diễn tập ngày 2026-11-15: database `keycloak` (biến thể B) thêm bằng commit gitops `8c44be4` (4 file, 80 dòng), app `pg-main` `Synced/Healthy` 12 s sau push. Biến thể A dựng lần đầu với `hello` (commit `da82fd6` và `359a90e`, G0-08 bước 4–5).
-- Mẫu để copy: `gitops/infra/pg-main/hello.yaml` (A), `gitops/infra/pg-main/keycloak.yaml` (B).
+- Diễn tập biến thể A lần hai ngày 2026-12-08: database `workspace` ([G1-06](../.scratch/g1-core-sync/issues/06-gitops-workspace.md), commit gitops `26eaca4`), app `pg-main` `Synced/Healthy` và 4 role `APPLIED` khoảng 30 s sau push. Mật khẩu sinh một lần, seal hai bản qua `tee` (mục "Đổi mật khẩu"), nên bản sao ở namespace service có ngay, không phải chờ Secret ở `postgres` lên cụm. Cùng commit gỡ `hello` (mục "Gỡ service", bước 1).
+- Mẫu để copy: `gitops/infra/pg-main/workspace.yaml` (A; `hello.yaml` đã xóa ở G1-06), `gitops/infra/pg-main/keycloak.yaml` (B).
 
 ## Mô hình trong một đoạn
 
@@ -44,7 +45,7 @@ P=$(kubectl get cluster pg-main -n postgres -o jsonpath='{.status.currentPrimary
 kubectl exec -n postgres "$P" -c postgres -- psql -Atc "select sum(rolconnlimit) from pg_roles where rolcanlogin and rolconnlimit > 0"
 ```
 
-Kế hoạch G0–G1: 6 database kiểu A × 12 = 72, Keycloak 20, còn 5. Ngày 2026-11-15 đang dùng 32 (`hello` 12, `keycloak` 20). Thiếu chỗ thì dừng lại, tăng `max_connections` (cần restart pod, có gián đoạn) hoặc giảm giới hạn, ghi lý do vào chuẩn.
+Kế hoạch G0–G1: 6 database kiểu A × 12 = 72, Keycloak 20, còn 5. Ngày 2026-11-15 đang dùng 32 (`hello` 12, `keycloak` 20). Ngày 2026-12-08 tổng là 44: `workspace` 12, `keycloak` 20, và 12 của `hello_*` (gỡ khỏi `gitops` nhưng còn trong PostgreSQL vì `retain`; `DROP ROLE` sau khi có backup thì trả lại 12). Thiếu chỗ thì dừng lại, tăng `max_connections` (cần restart pod, có gián đoạn) hoặc giảm giới hạn, ghi lý do vào chuẩn.
 
 ## 2. Sinh mật khẩu (mỗi role LOGIN một file)
 
@@ -183,7 +184,7 @@ Service dùng chart `app` thì bản sao không phải file mà là `encryptedDa
 
 Sau đó thêm lại annotation wave và header cho file ở `postgres` (như mục 2), rồi commit cả hai file cùng lúc. Pod service đang giữ kết nối cũ vẫn chạy (PostgreSQL chỉ kiểm mật khẩu lúc nối); restart pod để chắc mật khẩu mới dùng được.
 
-**Chưa diễn tập**, kể cả lệnh `tee` ở trên: thử ở lần đổi mật khẩu đầu tiên khi đã có service thật, rồi sửa mục này theo kết quả.
+Lệnh `tee` đã chạy thật ngày 2026-12-08 khi **tạo** mật khẩu cho `workspace` (G1-06): sau khi bản ở `postgres` áp vào role, pod `workspace` đăng nhập được bằng bản sao, tức hai bản cùng một mật khẩu. Bash `tee >(...)` chạy vế trong ngoặc ở nền: đợi vài giây rồi mới đọc file đó. **Đổi** mật khẩu của role đang chạy thì chưa diễn tập.
 
 ## Gỡ service
 
@@ -191,7 +192,7 @@ Sau đó thêm lại annotation wave và header cho file ở `postgres` (như m�
 2. Cắt phiên còn mở (siết `pg_hba` không cắt phiên cũ): `select pg_terminate_backend(pid) from pg_stat_activity where datname = '<db>'`.
 3. Sau khi có backup (G0-09), xóa hẳn trong pod: `kubectl exec -it -n postgres "$P" -c postgres -- psql` rồi `DROP DATABASE <db>;` và `DROP ROLE ...` cho từng role.
 
-Chưa diễn tập.
+Bước 1 đã chạy với `hello` ngày 2026-12-08 (G1-06, commit `26eaca4`): CR bị prune, `pg_roles` vẫn còn 4 role `hello_*`, `pg_hba_file_rules` không còn dòng `hello`. Bước 2 không cần vì pod `hello` đã bị xóa cùng lúc. Bước 3 chờ backup (Hoãn tới G7).
 
 ## Sự cố thường gặp
 

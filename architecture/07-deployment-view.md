@@ -53,13 +53,14 @@ Mọi namespace do app `namespaces` của Argo CD tạo, kèm nhãn Pod Security
 | `postgres`, `cnpg-system` | `pg-main` PostgreSQL 18.7 1 instance, Pooler PgBouncer 1.25.2 `transaction` 1 pod; operator CloudNativePG 1.30.1 | | restricted |
 | `keycloak` | Keycloak 26.8.2 1 instance (DB `keycloak` trên `pg-main`), operator | `auth.lab.internal` (chỉ realm `commerce-hub`) | restricted |
 | `observability` | kube-prometheus-stack (Prometheus v3.16.0, Alertmanager, operator, kube-state-metrics, node-exporter), Grafana 13.3.2, Loki 3.7.10 monolithic, Tempo 3.1.1 monolithic, OTel Collector DaemonSet | `grafana.lab.internal` | privileged (node-exporter, Collector đọc log của node) |
-| `hello` | `hello` 1 replica (chart `app` 0.4.0), Job migrate `PreSync` | `hello.lab.internal` (**chỉ G0**) | restricted |
+| ~~`hello`~~ | ~~`hello` 1 replica (chart `app` 0.4.0), Job migrate `PreSync`~~ (gỡ 2026-12-08, [G1-06](../.scratch/g1-core-sync/issues/06-gitops-workspace.md)) | ~~`hello.lab.internal`~~ | restricted |
+| `workspace` | `workspace` 1 replica (chart `app` 0.4.0, 512 Mi, `-XX:+UseG1GC`), Job migrate `PreSync`; DB `workspace` trên `pg-main`, topic `workspace.members` trong namespace `kafka` (từ 2026-12-08, G1-06) | (ClusterIP, chỉ `gateway` gọi) | restricted |
 | `calico-system`, `tigera-operator`, `metallb-system`, `local-path-storage` | Mạng và storage của cụm, dựng tay theo runbook homelab, ngoài GitOps | | privileged / mặc định |
 
 **Thay đổi khi sang G1:**
 
 - Kafka (Strimzi, 3 broker × 1 Gi, ticket 15) và Strimzi Drain Cleaner thêm vào đầu G1. Trước khi dựng phải chốt giữ hay sửa ADR-0004 theo số đo G0 và xử lý việc scheduler không thấy RAM của apiserver trên `k8s-cp`.
-- Khi service G1 đầu tiên lên lab, xóa `envs/lab/hello/` khỏi `gitops`: app `svc-hello` và namespace workload bị gỡ, trả 512 Mi cho ngân sách ứng dụng. Repo `hello` vẫn là template. Hostname `hello.` bỏ khỏi danh sách ở [cluster-entry.md](../standards/cluster-entry.md).
+- **(Đã làm 2026-12-08, G1-06, cùng lúc `workspace` lên lab.)** Khi service G1 đầu tiên lên lab, xóa `envs/lab/hello/` khỏi `gitops`: app `svc-hello` và namespace workload bị gỡ, trả 512 Mi cho ngân sách ứng dụng. Repo `hello` vẫn là template. Hostname `hello.` bỏ khỏi danh sách ở [cluster-entry.md](../standards/cluster-entry.md).
 - Từ G1 chỉ `seller-web` (`app.`), Keycloak (`auth.`) và simulator (`shopee-sim.`) ra ngoài; `gateway` là ClusterIP ([ADR-0011](../adr/0011-nextjs-bff-with-server-side-session.md)).
 
 ## 7.3 Luồng triển khai: CI → GHCR → `gitops` → Argo CD
