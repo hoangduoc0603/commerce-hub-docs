@@ -12,7 +12,7 @@ Spec: [G1](../spec.md), story 7–20, 108
 ## Tiêu chí nghiệm thu
 
 - [ ] Trên lab: đăng ký → đăng nhập → tạo Workspace → thấy Workspace ở màn chọn.
-- [ ] Đổi mật khẩu: trình duyệt khác bị đăng xuất ở request kế tiếp; đóng điểm chưa xác minh ô `logout-sessions` với `kc_action=UPDATE_PASSWORD`.
+- [ ] Đổi mật khẩu **có tick ô `logout-sessions`**: trình duyệt khác bị đăng xuất ở request kế tiếp. (Điểm chưa xác minh đã đóng ở G1-08: ô không tick sẵn; chủ repo chấp nhận tới G7 ngày 2026-12-09, không bù ở `seller-web`.)
 - [ ] Đăng xuất kết thúc phiên ở cả `seller-web` và Keycloak.
 - [ ] Chỉ `seller-web`, Keycloak (và sau này sim) ra ngoài qua `edge`.
 - [ ] Trace của request tạo Workspace có trên Tempo; ghi vào bản ghi thí nghiệm G1.

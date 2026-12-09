@@ -36,7 +36,7 @@ Quyết định trong lúc làm (ghi ngay trong file realm):
 Ràng buộc cho ticket sau:
 
 - **G1-11/12 (`seller-web`)**:
-  - Ô `logout-sessions` trên form đổi mật khẩu **không tick sẵn**, nên phải chốt cách đạt AC F1.1b.
+  - Ô `logout-sessions` trên form đổi mật khẩu **không tick sẵn**. **Chốt 2026-12-09 (chủ repo): chấp nhận, chờ G7.** AC F1.1b đạt khi người dùng tick ô; G1 không bù ở `seller-web`, theme G7 ép ô luôn bật.
   - `post_logout_redirect_uri` phải là `https://app.lab.internal/`, có dấu `/` cuối vì Keycloak so khớp chính xác.
   - Values phải khai `ports.http: 3000` (URL backchannel trong Job giả định cổng này), hoặc đổi URL cùng commit.
   - Secret lấy từ Secret `realm-commerce-hub` của namespace `keycloak` rồi seal lại cho namespace `seller-web`.
