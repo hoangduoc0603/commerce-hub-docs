@@ -6,6 +6,8 @@
 
 > **Sửa 2026-11-24** ([ADR-0019](../adr/0019-no-contracts-repo.md)): dự án bỏ repo `contracts` và Schema Registry. Event là JSON, producer khai record, consumer chép record đó (tolerant reader), không kiểm tương thích. Mục "Schema Registry và Avro", các dòng Apicurio, Avro, AsyncAPI và `contracts` trong file này **ngoài phạm vi**, giữ nguyên văn làm lịch sử. Serde JSON chốt ở đầu G1 và ghi vào file này.
 
+> **Sửa 2026-12-08** ([G1-07](../.scratch/g1-core-sync/issues/07-member-changed-event.md)): service đầu tiên phát event (`workspace`) dùng Spring Boot 4.2.0, tức Spring for Apache Kafka **4.2.0** và `kafka-clients` **4.4.0** (BOM của Boot 4.2.0). Client 4.4 nói chuyện với broker 4.3.2 bình thường. Định dạng event JSON ở mục "Event JSON" bên dưới, thay mục "Schema Registry và Avro".
+
 > Kafka 4.4.0 đã ra ngày 2026-10-22, nhưng Strimzi 1.3.1 chưa hỗ trợ. Giữ broker ở dòng 4.3 cho tới khi Strimzi có bản hỗ trợ 4.4. [Kafka downloads](https://kafka.apache.org/community/downloads/), [Strimzi downloads](https://strimzi.io/downloads/)
 
 ## Checklist
@@ -26,8 +28,8 @@
 - [x] Không bật `unclean.leader.election.enable` (mặc định `false`). Bật lên thì replica ngoài ISR có thể làm leader và mất dữ liệu. [Kafka – Topic configs](https://kafka.apache.org/43/configuration/topic-configs/)
 
 ### Producer
-- [ ] Đặt **tường minh** `acks=all` và `enable.idempotence=true`, không đặt `retries=0` hay `max.in.flight.requests.per.connection > 5`. Đặt tường minh thì cấu hình xung đột ném `ConfigException` lúc khởi động thay vì âm thầm tắt idempotence. [Kafka 4.3 – Producer configs](https://kafka.apache.org/43/configuration/producer-configs/)
-- [ ] Event có thứ tự nghiệp vụ luôn có key theo bảng B2 (`shopId`, `orderId`, `skuId`…), không bao giờ null. Partitioner mặc định băm key; key null thì rải sticky, mất thứ tự. [Kafka 4.3 – Producer configs](https://kafka.apache.org/43/configuration/producer-configs/), [B2](../requirements-and-techniques.md#b2-event-chính)
+- [x] Đặt **tường minh** `acks=all` và `enable.idempotence=true`, không đặt `retries=0` hay `max.in.flight.requests.per.connection > 5`. Đặt tường minh thì cấu hình xung đột ném `ConfigException` lúc khởi động thay vì âm thầm tắt idempotence. [Kafka 4.3 – Producer configs](https://kafka.apache.org/43/configuration/producer-configs/) (Đạt 2026-12-08 ở `workspace`, [G1-07](../.scratch/g1-core-sync/issues/07-member-changed-event.md), `KafkaProducerSettingsTests` kiểm cấu hình mà `ProducerFactory` thật sự truyền cho `kafka-clients`. Đo trên `kafka-clients` 4.4.0 với `retries=0`: không ghi `enable.idempotence` thì producer lên bình thường và idempotence **tắt**; ghi `true` thì `ConfigException: Must set retries to non-zero when using the idempotent producer`.) `enable.idempotence` không có property riêng trong Boot, đặt qua `spring.kafka.producer.properties`.
+- [ ] Event có thứ tự nghiệp vụ luôn có key theo bảng B2 (`shopId`, `orderId`, `skuId`…; `workspace.members`: `workspaceId:accountId`, đạt 2026-12-08 ở G1-07, các topic khác chưa có), không bao giờ null. Partitioner mặc định băm key; key null thì rải sticky, mất thứ tự. [Kafka 4.3 – Producer configs](https://kafka.apache.org/43/configuration/producer-configs/), [B2](../requirements-and-techniques.md#b2-event-chính)
 - [ ] webhook-ingress giới hạn thời gian gửi dưới ngân sách 3 s của sàn: `max.block.ms` ≤ 1000, `request.timeout.ms` ≤ 1500, `delivery.timeout.ms` ≥ `request.timeout.ms` + `linger.ms` và ≤ 2000; gửi lỗi thì trả 5xx (C5.1, N1). Mặc định `delivery.timeout.ms` là 120 s, quá xa giới hạn của sàn. [Kafka 4.3 – Producer configs](https://kafka.apache.org/43/configuration/producer-configs/)
 
 ### Topic, partition, retention
@@ -56,6 +58,34 @@
 - [ ] Outbox relay bằng Debezium chạy trên CR `KafkaConnect`; topic nội bộ của Connect compact, RF 3; bảng outbox có cột `tracingspancontext` để nối trace (xem [`observability.md`](observability.md)). [Debezium – Outbox tracing](https://debezium.io/documentation/reference/stable/integrations/tracing.html)
 - [ ] Producer nào bật `transactional.id` thì consumer phía sau đặt `isolation.level=read_committed` (mặc định `read_uncommitted` đọc cả bản bị abort). Kafka Streams ở giai đoạn 6 dùng `processing.guarantee=exactly_once_v2`. [Kafka 4.3 – Consumer configs](https://kafka.apache.org/43/configuration/consumer-configs/)
 
+### Event JSON (thay "Schema Registry và Avro", chốt ở G1, [ADR-0019](../adr/0019-no-contracts-repo.md))
+
+Nguồn quyết định: [spec G1](../.scratch/g1-core-sync/spec.md) mục "Event JSON" và "Danh mục event G1". Áp dụng đầu tiên ở `workspace` ([G1-07](../.scratch/g1-core-sync/issues/07-member-changed-event.md), 2026-12-08).
+
+- [x] Mỗi event là **một object JSON phẳng**: trường envelope `eventId` (UUIDv7), `occurredAt` (RFC 3339 UTC, chuỗi đuôi `Z`), `workspaceId` và trường version của aggregate nằm cùng cấp với dữ liệu, không bọc trong `data`. Tên trường camelCase, tên record ở thì quá khứ. Không `eventType` (mỗi topic một loại record), không `schemaVersion`. Producer khai một Java `record` cho event; tên component là tên trường trên dây, nên đổi tên là đổi contract (test JSON của producer kiểm đúng và đủ tên trường). Jackson 3 mặc định ghi `Instant` thành chuỗi ISO-8601, không cần cấu hình thêm. (Đạt ở `workspace`, `MemberChangedEventTests`.)
+- [x] Event mang **trạng thái đầy đủ** của aggregate kèm version, không mang delta. Consumer áp bằng version guard (upsert `WHERE stored_version < :v`), nên bản trùng, bản đến muộn và bản phát lại đều vô hại; topic `compact` giữ bản cuối của mỗi key ([ADR-0005](../adr/0005-kafka-from-phase-1-intentional-dual-write.md) mục Sửa đổi). Version trong event là version sẽ commit: với JPA phải `flush()` trước khi đọc `@Version` (Hibernate chỉ tăng version khi flush).
+- [x] Value serializer `org.springframework.kafka.support.serializer.JacksonJsonSerializer` (Jackson 3; `JsonSerializer` dùng Jackson 2, deprecated ở Spring Kafka 4) và **tắt type header**: `spring.kafka.producer.properties[spring.json.add.type.headers]: false`. Mặc định serializer thêm `__TypeId__` là tên class Java của producer, consumer ở service khác không có class đó. Key là `StringSerializer`. (Đạt ở `workspace`, `KafkaProducerSettingsTests` dựng serializer từ cấu hình producer và kiểm record không có header nào.) [Spring Kafka – JSON Serdes](https://docs.spring.io/spring-kafka/reference/kafka/serdes.html)
+- [x] `traceparent` đi trong header Kafka: `spring.kafka.template.observation-enabled: true` (mặc định `false`). Mỗi `send()` mở span producer con của span đang chạy và ghi header theo W3C Trace Context. Đo 2026-12-08: tắt property thì record không có header `traceparent`; bật thì trace ID trùng với `traceparent` của request HTTP gây ra event. Observation lấy `clusterId` qua `KafkaAdmin` (lỗi thì chờ tới `operationTimeout`, thử lại sau 5 phút, từ 4.1.1). [Spring Kafka – Micrometer Observation](https://docs.spring.io/spring-kafka/reference/kafka/micrometer.html#observation)
+- [x] Service lấy DB làm nguồn sự thật phát qua **một port**, gọi trong transaction; bản G1 gửi ở `@TransactionalEventListener(phase = AFTER_COMMIT)` (cố ý dual-write, ADR-0005). Port ném `IllegalStateException` khi không có transaction, vì listener mặc định bỏ event không báo (`fallbackExecution = false`). Lỗi gửi ghi log ERROR kèm ID và version; exception ném ra từ listener bị Spring nuốt (log `TransactionSynchronization.afterCompletion threw exception`), response vẫn thành công (đo 2026-12-08). `send()` chạy trên thread của request sau commit: broker không tới được thì chặn tới `max.block.ms` (mặc định 60 s). G2 thay bằng outbox. (Đạt ở `workspace`.) [Spring Framework – Transaction-bound Events](https://docs.spring.io/spring-framework/reference/data-access/transaction/event.html)
+- [x] Topic `compact` có lệnh phát lại trạng thái hiện tại để vá event mất do dual-write ([arc42 8.5](../architecture/08-crosscutting-concepts.md#85-event-và-kafka)). `workspace`: `POST /v1/workspaces/{id}/members/replay`, chỉ Owner, 202 `{"replayed": n}`.
+- [ ] Consumer deserialize sang record của chính nó (chép từ producer, chỉ giữ trường cần), bỏ qua trường lạ, không dùng type header. Deserialize lỗi, thiếu `workspaceId`, validate lỗi: vào DLT ngay, không retry. Mỗi consumer có test nhận JSON mẫu, gồm bản có trường lạ. Chưa có consumer nào (đầu tiên: ticket G1-16).
+
+Ví dụ `MemberChanged` trên `workspace.members` (key `01a2…e38:01a2…f63`, header `traceparent`):
+
+```json
+{
+  "eventId": "01a25403-27ab-7110-bd21-e7c2e8d998d3",
+  "occurredAt": "2026-12-08T08:23:16.689266Z",
+  "workspaceId": "01a25403-e8fd-74c9-ad1a-2855f1101e38",
+  "accountId": "01a25403-e9cd-77c6-aad7-770788fb592f",
+  "subject": "9d2c6f0e-3b1a-4c5d-8e7f-1a2b3c4d5e6f",
+  "roles": ["OWNER"],
+  "shopScope": {"all": true, "ids": []},
+  "warehouseScope": {"all": true, "ids": []},
+  "memberVersion": 0
+}
+```
+
 ### Schema Registry và Avro
 
 > **Ngoài phạm vi** (2026-11-24, [ADR-0019](../adr/0019-no-contracts-repo.md)). Các dòng dưới là lịch sử.
@@ -67,7 +97,7 @@
 
 ### Quản lý topic và user bằng GitOps
 - [ ] `KafkaTopic` và `KafkaUser` nằm trong repo `gitops`, có label `strimzi.io/cluster`. Topic Operator chỉ đồng bộ một chiều từ CR sang Kafka; sửa ngoài CR sẽ bị hoàn tác. **Chỗ đặt (chốt 2026-12-08, [G1-06](../.scratch/g1-core-sync/issues/06-gitops-workspace.md)):** `gitops/infra/kafka/topics/<svc>.yaml`, thuộc app `kafka` (project `platform`), annotation `Prune=false,Delete=false` như CR `Kafka`. Không đặt trong `envs/lab/<svc>/`: Topic Operator chỉ theo dõi namespace `kafka`; mở namespace đó cho project `commerce` thì mọi app service tạo được mọi Kind trong đó (allow-list Kind của AppProject áp cho cả project, không theo đích); và `envs/` là nơi CI của service ghi. `KafkaTopic` đạt từ `workspace.members`; `KafkaUser` Hoãn tới G7 cùng mTLS. [Strimzi – Handling changes to topics](https://strimzi.io/docs/operators/latest/deploying#con-application-topic-handling-str)
-- [ ] Service đặt `spring.kafka.admin.auto-create=false` và không khai báo bean `NewTopic`. Mặc định Spring Boot để `true`, `KafkaAdmin` sẽ tạo topic ngoài GitOps. [Spring Boot 4.1.2 – `KafkaProperties.Admin`](https://github.com/spring-projects/spring-boot/blob/v4.1.2/module/spring-boot-kafka/src/main/java/org/springframework/boot/kafka/autoconfigure/KafkaProperties.java)
+- [x] Service đặt `spring.kafka.admin.auto-create=false` và không khai báo bean `NewTopic`. (Đạt ở `workspace` 2026-12-08, G1-07, `KafkaProducerSettingsTests`. Khóa phải nằm dưới `spring.kafka.admin`: đặt nhầm dưới `producer` thì Boot bỏ qua không báo, đã gặp ở G1-07 bước 1.) Mặc định Spring Boot để `true`, `KafkaAdmin` sẽ tạo topic ngoài GitOps. [Spring Boot 4.1.2 – `KafkaProperties.Admin`](https://github.com/spring-projects/spring-boot/blob/v4.1.2/module/spring-boot-kafka/src/main/java/org/springframework/boot/kafka/autoconfigure/KafkaProperties.java)
 - [ ] Chỉ tăng partition, không giảm; đổi replication factor qua Cruise Control. [Strimzi – Configuring topics for replication](https://strimzi.io/docs/operators/latest/deploying#ref-topic-replication-str)
 
 ### Bảo mật

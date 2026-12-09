@@ -198,7 +198,7 @@ Phần lớn quyết định dưới đây đã chốt ở map (ticket 02–19) 
 
 Chủ repo rà spec trước khi viết ticket, giữ lại phần dạy Java và Spring, microservice, kỹ thuật xử lý vấn đề production; phần còn lại chuyển cho Claude làm hoặc hoãn. Mục này thắng mọi dòng mâu thuẫn bên dưới.
 
-- **Chia việc.** Chủ repo làm sáu service Java (`gateway`, `workspace`, `channel-connector`, `catalog`, `inventory`, `order`): code Spring, migration, test, Dockerfile, workflow CI, tới image trên GHCR; ticket `ready-for-human`, làm bằng `/huong-dan`. Claude làm `seller-web` và `marketplace-sim` (giữ nguyên phạm vi), Kafka trên lab (G0-15), realm Keycloak, phần `gitops` của từng service (database, role, Sealed Secret, values, route của gateway), kiểm toán RAM, smoke trên lab, tài liệu; ticket `ready-for-agent`, làm bằng `/implement`. Ngoại lệ ghi trong CLAUDE.md.
+- **Chia việc.** Chủ repo làm sáu service Java (`gateway`, `workspace`, `channel-connector`, `catalog`, `inventory`, `order`): code Spring, migration, Dockerfile, workflow CI, tới image trên GHCR; ticket `ready-for-human`, làm bằng `/huong-dan`. Claude viết test và cấu hình test của các service này (chốt 2026-12-01). Claude làm `seller-web` và `marketplace-sim` (giữ nguyên phạm vi), Kafka trên lab (G0-15), realm Keycloak, phần `gitops` của từng service (database, role, Sealed Secret, values, route của gateway), kiểm toán RAM, smoke trên lab, tài liệu; ticket `ready-for-agent`, làm bằng `/implement`. Ngoại lệ ghi trong CLAUDE.md.
 - **Kafka**: bỏ mTLS, ACL theo service, Drain Cleaner (G7). Giữ thí nghiệm độ bền.
 - **Keycloak**: image chính thức, mật khẩu `length(10)`, giữ BR-02. Bỏ theme, `passwordBlacklist`, đồng ý chính sách (SRS 1.7; ADR-0008 ghi chú).
 - **Token sàn**: Tink AEAD với associated data, một khóa, cột `key_id` giữ sẵn. Xoay khóa và metric theo `key_id` hoãn G7 (ADR-0016 ghi chú).
@@ -284,7 +284,7 @@ Chủ repo rà spec trước khi viết ticket, giữ lại phần dạy Java v�
 - Bảng `account` toàn cục, không RLS, tạo JIT ở lần gọi đầu `GET /v1/me` theo `sub`, lưu email chuẩn hóa (BR-01).
 - Workspace, Member, Role, Scope có `workspace_id` và RLS. Tạo Workspace thì người tạo thành Member với Role `OWNER`, Scope `{all}`.
 - Hàm `_lookup`: danh sách Workspace của một Account, số Workspace một Account sở hữu (BR-03), danh sách Workspace có dữ liệu (cho job).
-- API: `GET /v1/me`, `GET /v1/me/workspaces`, `POST /v1/workspaces` (không cần `X-Workspace-Id`); `GET /v1/workspaces/{id}`; `GET /v1/workspaces/{id}/members`, `PUT /v1/workspaces/{id}/members/{accountId}` (Role và Scope, `If-Match`, chỉ Owner). Thêm Member ở G1 chỉ qua fixture của test, cùng đường ghi với API. Lệnh phát lại Member của một Workspace (Owner hoặc Platform Admin).
+- API: `GET /v1/me`, `GET /v1/me/workspaces`, `POST /v1/workspaces` (không cần `X-Workspace-Id`); `GET /v1/workspaces/{id}`; `GET /v1/workspaces/{id}/members`, `PUT /v1/workspaces/{id}/members/{accountId}` (Role và Scope, `If-Match`, chỉ Owner). Thêm Member ở G1 chỉ qua fixture của test, cùng đường ghi với API. Lệnh phát lại Member của một Workspace (chỉ Owner; đường cho Platform Admin hoãn tới khi có ứng dụng admin, chốt 2026-12-08 ở [ticket 07](issues/07-member-changed-event.md)).
 - Phát `MemberChanged` mỗi khi Member đổi (dual-write sau commit). Là service đầu tiên có bảng theo Workspace, nên mang hook RLS, `ScopedValue`, chế độ "không thuộc Workspace" và test catalog (G0-25).
 - Profile `local` seed idempotent một Account, một Workspace, một Owner.
 

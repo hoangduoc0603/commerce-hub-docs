@@ -88,7 +88,7 @@ Quyết định: [ADR-0005](../adr/0005-kafka-from-g1-with-deliberate-dual-write
 - **Không có inbox ở G1.** Inbox quay lại khi có event không mang trạng thái (lệnh, thông báo, từ G2).
 - **Offset commit sau commit DB.** Mọi thay đổi do một event gây ra nằm trong một transaction (N16).
 
-**Vá event mất do dual-write.** Topic compact vá được bằng lệnh phát lại: Mapping của một Workspace (catalog, chỉ Platform Admin) và Member của một Workspace (workspace). Topic delete không vá ở G1. Rủi ro đã ghi: dual-write sau commit có thể gửi hai bản cùng key theo thứ tự đảo, và compaction có thể giữ bản cũ hơn; consumer đọc lại từ đầu sẽ thấy trạng thái cũ cho tới khi phát lại. G2 dùng outbox với Debezium gửi theo thứ tự commit nên hết lỗi này.
+**Vá event mất do dual-write.** Topic compact vá được bằng lệnh phát lại: Mapping của một Workspace (catalog, chỉ Platform Admin) và Member của một Workspace (workspace, Owner gọi; G1-07). Topic delete không vá ở G1. Rủi ro đã ghi: dual-write sau commit có thể gửi hai bản cùng key theo thứ tự đảo, và compaction có thể giữ bản cũ hơn; consumer đọc lại từ đầu sẽ thấy trạng thái cũ cho tới khi phát lại. G2 dùng outbox với Debezium gửi theo thứ tự commit nên hết lỗi này.
 
 ## 8.6 Canonical model, ID, tiền và thời gian
 

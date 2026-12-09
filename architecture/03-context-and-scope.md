@@ -29,7 +29,7 @@ flowchart TB
 | Đối tác | Trao đổi gì ở G1 | Ghi chú |
 |---|---|---|
 | Owner / Member | Đăng ký, đăng nhập, đổi mật khẩu (F1.1a–b); tạo, chuyển Workspace (F1.1c); kết nối Shop (F2.1a); Master SKU, ghép Listing, khai báo tồn (F3, F4.1b); xem đơn (F5.1a) | G1 chỉ có Owner qua giao diện. Member với Role khác tạo bằng fixture của test; lời mời ở G2 (ticket [05](../.scratch/architecture-g0-g1/issues/05-identity-model.md#answer)) |
-| Platform Admin | Phát lại Mapping của một Workspace (catalog), phát lại Member (workspace) | G1 chỉ khai báo realm role `platform-admin` và client `admin-web`, chưa dựng ứng dụng admin. Đọc dữ liệu chéo Workspace (PA-*) nằm ngoài đích của map |
+| Platform Admin | Phát lại Mapping của một Workspace (catalog). Phát lại Member (workspace) ở G1 do Owner gọi; đường cho Platform Admin hoãn tới khi có ứng dụng admin (G1-07, 2026-12-08) | G1 chỉ khai báo realm role `platform-admin` và client `admin-web`, chưa dựng ứng dụng admin. Đọc dữ liệu chéo Workspace (PA-*) nằm ngoài đích của map |
 | Shopee (giả lập) | OAuth (SIM-04), làm mới token (SIM-05), ký request (SIM-06), kéo Listing (`get_item_list`, `get_model_list`), kéo đơn (SIM-08) | Sàn là nguồn sự thật của Listing và đơn. Webhook (SIM-14) và đẩy tồn (SIM-10..12) từ G2 |
 | TikTok Shop (giả lập) | Chưa có | G2 thêm dialect trong cùng pod `marketplace-sim` |
 
