@@ -1,6 +1,6 @@
 # 06: `gitops` của `workspace`, gỡ `hello` khỏi lab
 
-Status: ready-for-agent
+Status: resolved
 Blocked by: 01, 03
 Repos: gitops, docs
 Spec: [G1](../spec.md), mục "`gitops` và lab", "Triển khai"
@@ -58,7 +58,7 @@ Review (mức high, 7 điểm):
 
 ## Việc còn lại
 
-- Tiêu chí 2 (200 với token người dùng): chờ realm có client cho người dùng ([ticket 08](08-realm-g1.md)). Cùng lúc làm smoke của [ticket 07](07-member-changed-event.md) bước 7 (event trên `workspace.members`) và đo NMT dưới tải.
+- ~~Tiêu chí 2 (200 với token người dùng)~~ đạt 2026-12-09 ([ticket 08](08-realm-g1.md)); ~~smoke của [ticket 07](07-member-changed-event.md) bước 7~~ đạt 2026-12-09. Còn đo NMT dưới tải: chuyển sang kiểm toán RAM đóng G1 ([ticket 40](40-g1-smoke-close.md)), lúc có đủ service để tạo tải thật.
 - **Chủ repo** (`services/workspace`): thêm job `deploy` (`update-gitops.yml`, `needs: [ci, migration-guard]`, `service: workspace`) vào `ci.yml`, cài GitHub App ghi `gitops` cho repo ([them-service.md](../../../runbooks/them-service.md) mục 1); ghim `-XX:+UseG1GC` cho training run và `ENTRYPOINT` trong Dockerfile, rồi Claude bỏ `jvm.extraOptions` ở values. Repo `hello`: tắt job `deploy`.
 - `DROP` role và database `hello` trên `pg-main` sau khi có backup (G7).
 
