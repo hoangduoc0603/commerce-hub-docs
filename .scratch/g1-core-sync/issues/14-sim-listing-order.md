@@ -1,6 +1,7 @@
 # 14: `marketplace-sim`: Listing, vòng đời đơn, API lấy đơn (SIM-07, SIM-08)
 
 Status: ready-for-agent
+Đổi 2026-12-09: Claude làm khi case cần ([learning-plan](../../../learning-plan.md) mục "Việc nền của Claude"); 40 rút gọn thành smoke bằng script.
 Blocked by: 13
 Repos: simulators/marketplace-sim, docs
 Spec: [G1](../spec.md), story 100–102

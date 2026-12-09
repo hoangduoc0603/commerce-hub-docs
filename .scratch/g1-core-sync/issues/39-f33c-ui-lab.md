@@ -1,6 +1,7 @@
 # 39: Màn tạo hàng loạt và kiểm F3.3c trên lab
 
 Status: ready-for-agent
+Hoãn tới: sau case 9 (saga), theo [learning-plan](../../../learning-plan.md) 2026-12-09.
 Blocked by: 35, 37
 Repos: frontend/seller-web, gitops, docs
 Spec: [G1](../spec.md), story 67–69

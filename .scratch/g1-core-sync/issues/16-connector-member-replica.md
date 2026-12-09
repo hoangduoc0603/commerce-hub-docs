@@ -1,6 +1,7 @@
 # 16: `channel-connector`: khung và bản sao Member
 
 Status: ready-for-human
+Gộp vào: case 1 ([learning-plan](../../../learning-plan.md), 2026-12-09). Chủ repo viết phần lõi; khung do Claude làm. Ticket này chỉ còn là tài liệu tham khảo.
 Blocked by: 07
 Repos: services/channel-connector, docs
 Spec: [G1](../spec.md), mục "Kiểm Member", "Code chung giữa các service", story 21, 23–27

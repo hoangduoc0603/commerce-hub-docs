@@ -1,6 +1,7 @@
 # 19: Hàng đợi có lease và làm mới token (F2.2a, BR-10, ADR-0015)
 
 Status: ready-for-human
+Gộp vào: case 2 ([learning-plan](../../../learning-plan.md), 2026-12-09). Chủ repo viết phần lõi; khung do Claude làm. Ticket này chỉ còn là tài liệu tham khảo.
 Blocked by: 18
 Repos: services/channel-connector, docs
 Spec: [G1](../spec.md), mục "Hàng đợi việc", "TOKEN", story 43–45, 55–56

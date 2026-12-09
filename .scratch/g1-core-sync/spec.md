@@ -194,6 +194,24 @@ G1 xong khi mọi AC của các yêu cầu trên có test mang mã, mọi servic
 
 Phần lớn quyết định dưới đây đã chốt ở map (ticket 02–19) và ADR. Spec gom lại theo module, áp các ghi chú sửa sau đó, và đánh dấu **(mới)** những quyết định chốt ở spec này (ngày 2026-11-29, chủ repo duyệt khi duyệt seam test). Mọi quyết định **(mới)** đổi lại được với chi phí thấp, nên không viết ADR mới.
 
+### Sửa phạm vi 2026-12-09: học theo case
+
+Chủ repo rà kế hoạch học ([ADR-0021](../../adr/0021-learn-by-technical-case-not-by-ticket.md), [`learning-plan.md`](../../learning-plan.md)). Mục này thắng mọi dòng mâu thuẫn bên dưới, kể cả mục "Sửa phạm vi 2026-11-29".
+
+- **Đích G1 thu lại**: luồng sim → `channel-connector` → `order` → giữ tồn ở `inventory` → Oversell chạy được trên lab, demo bằng script. Bỏ khỏi đích: màn hình `seller-web`, F3.3c, smoke có giao diện.
+- **Đơn vị công việc là case**, không còn là ticket. Ticket còn mở chỉ là tài liệu tham khảo cho case; thứ tự theo danh sách case, không theo `Blocked by`.
+
+| Nhóm | Ticket | Xử lý |
+|---|---|---|
+| Phần lõi của case | 16 (case 1); 19, 20 (case 2); 31–34 (case 3); 17, 18 (case 4) | Chủ repo viết phần lõi trong case; khung quanh nó do Claude làm |
+| Khái niệm chủ repo đã làm (consumer thường, CRUD, REST, upsert) | 21, 23, 24, 26, 27, 28, 29 | Claude làm khi case cần đầu vào thật |
+| F3.3c | 36, 37, 39 | Hoãn; job thành công một phần học lại ở case 9 (saga) |
+| Frontend | 11, 12; phần UI của 22, 25, 30, 35 | Tạm dừng |
+| Gitops, sim, DLT, đóng G1 | 10, 13, 14, 15, 38, 40; phần gitops của 22, 25, 30, 35 | Claude làm khi case cần; 40 rút gọn thành smoke bằng script |
+
+- **Thư viện kiểm Member**: chép sang `channel-connector` theo [ADR-0018](../../adr/0018-self-contained-services-no-shared-library-yet.md), Claude làm khi dựng khung. Xét lại khi có service thứ ba cần.
+- **Chia việc**: thay mục "Chia việc" ở dưới bằng mục "Cách làm việc" của CLAUDE.md (2026-12-09).
+
 ### Sửa phạm vi 2026-11-29: rà theo trọng tâm học
 
 Chủ repo rà spec trước khi viết ticket, giữ lại phần dạy Java và Spring, microservice, kỹ thuật xử lý vấn đề production; phần còn lại chuyển cho Claude làm hoặc hoãn. Mục này thắng mọi dòng mâu thuẫn bên dưới.

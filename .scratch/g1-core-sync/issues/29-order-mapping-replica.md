@@ -1,6 +1,7 @@
 # 29: `order`: bản sao Mapping và phát nhu cầu tồn (BR-16)
 
-Status: ready-for-human
+Status: ready-for-agent
+Đổi 2026-12-09: Claude làm khi case cần đầu vào thật ([learning-plan](../../../learning-plan.md)); không còn là ticket học của chủ repo.
 Blocked by: 23, 28
 Repos: services/order, docs
 Spec: [G1](../spec.md), mục "`order`" (nhập `ListingMappingChanged`), "Danh mục event" (`OrderStockDemandChanged`), story 65–66, 93

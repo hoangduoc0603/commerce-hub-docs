@@ -1,6 +1,7 @@
 # 31: `inventory`: khai báo tồn và sổ cái (F4.1a, F4.1b, F4.3a, BR-17, BR-28)
 
 Status: ready-for-human
+Gộp vào: case 3 ([learning-plan](../../../learning-plan.md), 2026-12-09). Chủ repo viết phần lõi; khung do Claude làm. Ticket này chỉ còn là tài liệu tham khảo.
 Blocked by: 16
 Repos: services/inventory, docs
 Spec: [G1](../spec.md), mục "`inventory`", story 71–75, 83–84

@@ -16,6 +16,8 @@ Lý do: dự án làm một mình, các repo chưa có remote. Hệ thống là 
 
 ## Ticket triển khai (khi `/to-tickets` tạo ticket)
 
+> **Từ 2026-12-09** đơn vị công việc là case trong [`learning-plan.md`](../learning-plan.md), file case ở `docs/cases/NN-<slug>.md`, làm bằng `/huong-dan <số case>` ([ADR-0021](../adr/0021-learn-by-technical-case-not-by-ticket.md)). Ticket G1 cũ chỉ còn là tài liệu tham khảo. Phần dưới đây là quy ước cũ.
+
 Chủ repo tự làm từng ticket qua `/huong-dan` để học (xem [`huong-dan.md`](huong-dan.md)), nên ticket viết cho người làm:
 
 - `Status: ready-for-human`, thay cho `ready-for-agent`.

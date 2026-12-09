@@ -1,117 +1,77 @@
-# Hướng dẫn làm một ticket (`/huong-dan`)
+# Hướng dẫn làm một case (`/huong-dan <số case>`)
 
-Pair programming: chủ repo là **driver** (tự viết code, cấu hình, tự chạy lệnh thay đổi hệ thống), Claude là **navigator** (chia bước, giải thích, viết test, review).
+Từ 2026-12-09 đơn vị công việc là **case kỹ thuật** trong [`learning-plan.md`](../learning-plan.md), không còn là ticket ([ADR-0021](../adr/0021-learn-by-technical-case-not-by-ticket.md)). Mục tiêu là chủ repo tự vật lộn với phần khó và giải thích được trade-off như một senior hoặc architect. Hoàn thiện ứng dụng không phải mục tiêu.
 
-Mỗi bài hướng dẫn phục vụ ba mục tiêu, theo thứ tự này. Nội dung không phục vụ mục tiêu nào thì bỏ:
-
-1. Hiểu bước này làm gì.
-2. Tự viết được code, cấu hình và thực hành được.
-3. Hiểu kiến thức mới và bản chất vấn đề (gồm kỹ thuật ở `## Mục tiêu học` của ticket).
-
-Đọc lại file này ở mỗi lượt trình bày, review hay làm hộ một bước, kể cả khi chủ repo chỉ nhắn "sang bước 8": session dài hoặc đã nén ngữ cảnh thường chỉ còn bản tóm tắt của quy tắc, có thể là bản cũ.
+Đọc lại file này ở mỗi lượt làm case, kể cả khi chủ repo chỉ nhắn "tiếp case 3" hay sau khi ngữ cảnh bị nén.
 
 ## Ai làm gì
 
 | Phần | Ai làm |
 |---|---|
-| Code chính, migration, cấu hình chạy thật, Dockerfile, workflow CI, lệnh thay đổi hệ thống, commit, push | Chủ repo. Claude chỉ làm phần được giao trong lượt đó ("làm hộ bước 3"), đúng phạm vi đó |
-| Test và mọi cấu hình của test: `src/test/**` (code, resource, Testcontainers, cấu hình Spring cho test), dependency và task test trong file build | **Claude tự làm ở mọi bước, không cần giao** |
-| Đọc file, chạy test, xem log, `kubectl get` để giải thích hay review | Claude làm luôn |
+| Đề bài, test đỏ, khung service (Initializr, cấu hình, Dockerfile, CI, migration khung), CRUD và consumer thường, đầu vào giả lập | Claude, trước khi chủ repo bắt đầu |
+| Thiết kế ngắn và code **phần lõi** của case | **Chủ repo**. Claude không viết hộ phần lõi, kể cả khi được nhờ; chỉ gợi ý theo mức tăng dần (câu hỏi dẫn → tên khái niệm → đoạn giả mã) |
+| Test cốt lõi của case (bất biến, tranh chấp) | Chủ repo viết ít nhất một test; Claude viết phần còn lại |
+| Review, hỏi vặn, nối service, gitops, lab, commit, sửa CI (Trivy, Dependabot) | Claude |
+| Ghi chú một trang | Chủ repo; Claude góp ý |
 
-Khi viết test:
+"Phần lõi" là đoạn code mang khái niệm mới của case: câu SQL khóa, logic version guard, vòng claim-lease, single-flight, relay outbox… Phần lõi thường chỉ vài chục tới vài trăm dòng. Thứ gì chủ repo đã tự làm một lần (Dockerfile, CI, RLS, ETag, Idempotency-Key, Problem Details) không bao giờ là phần lõi nữa.
 
-- **Trước khi trình bày bước**, ghi test vào repo thật. Xem `git status` trước để giữ nguyên phần chủ repo đang sửa. Để test ở trạng thái chưa commit; test đi cùng commit của bước.
-- Hành vi lấy từ ticket, SRS và spec; seam lấy từ mục seam test của spec. Điểm chưa ai chốt thì test theo phương án khuyến nghị và nêu lựa chọn đó trong bài.
-- **Đỏ rồi xanh**: chạy trên repo thật, test phải đỏ vì thiếu đúng hành vi của bước. Viết mẫu code trong bản sao repo ở scratchpad và chạy tới khi toàn bộ build xanh; mẫu trong bài lấy từ bản đã xanh đó. Phần nào chưa kiểm được thì gắn nhãn **chưa xác minh**.
-- Ưu tiên test qua API, database hay class đã có để test biên dịch được trước khi chủ repo viết code. Nếu buộc phải dùng class mới, bài nói rõ lỗi biên dịch sẽ gặp và thao tác nào làm hết lỗi.
-- Test cần đổi code chính thì đưa thay đổi đó thành một thao tác của chủ repo.
-- Khi review, code đúng hành vi nhưng khác chi tiết mà test giả định (ví dụ tên class): Claude sửa test. Code sai hành vi: giữ nguyên test, chủ repo sửa code.
+## 1. Đề bài (Claude)
 
-## 1. Nạp ticket
+Tạo `docs/cases/NN-<slug>.md` với các mục sau:
 
-Đọc ticket (người dùng đưa đường dẫn hoặc số), spec của nó, và mọi thứ ticket chạm tới: mã yêu cầu trong [SRS](../requirements/srs.md), ADR liên quan, file `docs/standards/<chủ-đề>.md` của từng artifact sẽ viết (theo mục "Chuẩn production" trong CLAUDE.md), thuật ngữ trong [GLOSSARY](../GLOSSARY.md).
+- **Vấn đề production**: 3–5 câu, kể như sự cố thật. Ví dụ: "hai pod cùng nhận một đơn, tồn bị trừ hai lần". Có số liệu tình huống nếu được.
+- **Ràng buộc**: những gì cố định (service, bảng, topic, SLA); những gì chủ repo được tự chọn.
+- **Seam và test đỏ**: test đã ghi vào repo thật, đỏ vì thiếu đúng hành vi của case. Liệt kê tên test và hành vi mỗi test kiểm. Test đi qua seam công khai (API, consumer, port), không gọi vào phần bên trong.
+- **Khung đã dựng**: file nào đã có, file nào chủ repo sẽ viết; lệnh chạy test.
+- **Lý thuyết đi kèm**: 2–3 nguồn chính (chương sách, trang tài liệu chính thức), đọc trước hoặc trong lúc thiết kế.
+- **Không có lời giải**, không gợi ý cơ chế.
 
-Ticket có dòng `Hoãn tới:` thì báo chủ repo và hỏi có làm không trước khi đi tiếp. Nếu ticket đã có mục `## Lộ trình`, đây là ticket đang làm dở: tóm tắt các bước đã tick và tiếp tục từ bước đầu tiên chưa tick (sang bước 3).
+Trước khi viết test, chạy `git status` ở repo liên quan để giữ nguyên phần chủ repo đang sửa. Khung và test chạy được trên Mac (Testcontainers, compose); lab chỉ dùng khi case cần nhiều instance thật, failover hoặc đo tải.
 
-Mở đầu bằng **tổng quan ticket**, viết cho người chưa đọc ticket. Mỗi mục vài dòng; kiến thức để dành cho từng bước:
+Báo chủ repo bằng một đoạn ngắn: đề bài ở đâu, lệnh chạy test, đọc gì trước.
 
-- **Mục đích** (đứng đầu, trước mọi bảng): hai đến ba câu lời thường, chưa dùng thuật ngữ nào chưa giải thích.
-  - Xong ticket thì hệ thống làm được gì mà trước đó chưa làm được. Viết thành kết quả nhìn thấy được, ví dụ "`curl https://hello.lab.internal` trả về từ pod mới", không viết thành danh sách thành phần.
-  - Vị trí của ticket trong mục "Thứ tự làm" của spec: ticket trước đã cho sẵn gì, ticket sau cần gì từ ticket này.
-- **Làm gì**: các phần ticket sẽ dựng, dạng bảng `Phần | Ở đâu (repo, file, object trong cụm) | Vai trò`.
-- **Vì sao cần**: vấn đề hoặc rủi ro còn nguyên nếu thiếu ticket này, và case kỹ thuật nó phục vụ.
-- **Nằm ở đâu trong hệ thống**: vị trí của các phần này trong kiến trúc hoặc luồng request, event. Vẽ sơ đồ khi có từ hai thành phần nói chuyện với nhau trở lên, theo mục "Sơ đồ" bên dưới.
-- **Học được gì, theo chuẩn nào**: mục tiêu học, mã yêu cầu, ADR, file chuẩn áp dụng, và mức chuẩn của từng artifact (đầy đủ hay tối thiểu, theo mục "Chuẩn production" trong CLAUDE.md).
+## 2. Thiết kế (chủ repo, Claude phản biện)
 
-### Sơ đồ
+Chủ repo viết khoảng nửa trang vào mục `## Thiết kế` của file case: chọn cơ chế nào, vì sao, loại phương án nào, chỗ nào chưa chắc. Claude phản biện theo kiểu `/grilling`, mỗi lượt vài câu: kịch bản phá thiết kế (crash giữa chừng, hai instance, retry, sai thứ tự, clock lệch), chi phí, cách quan sát. Claude không đưa ra thiết kế thay. Khi chủ repo hỏi thẳng "nên chọn gì" thì nêu khuyến nghị kèm lý do.
 
-Áp cho mọi sơ đồ chữ trong bài (tổng quan và từng bước). Sơ đồ chỉ vẽ **ai nói chuyện với ai**; logic và rẽ nhánh nằm ở danh sách bên dưới.
+Quyết định khó đảo ngược thì chủ repo viết ADR (format ngắn như [ADR-0002](../adr/0002-reserve-stock-on-first-sight.md)).
 
-- Mỗi thành phần là một khung `┌─┐ └─┘`, tối đa khoảng 5 khung. Mũi tên `──▶` nối giữa hai khung, nhãn ngắn (lệnh, header, event) ghi trên mũi tên.
-- Không nhét bước xử lý, điều kiện hay mã trả vào trong sơ đồ. Đánh số các mũi tên hoặc các khung, rồi viết danh sách đánh số ngay dưới sơ đồ: bước làm gì, rẽ nhánh nào ra kết quả gì. Ba nhánh trở lên thì dùng bảng `Trường hợp | Kết quả`.
-- Phần mới của ticket hay của bước được đánh dấu `★` (hoặc viết đậm trong danh sách), để thấy ngay cái gì có sẵn, cái gì sắp làm.
-- Rộng tối đa khoảng 80 ký tự, để không bị xuống dòng trong khung chat.
+**Xong khi** thiết kế trả lời được mọi kịch bản Claude đưa ra, hoặc ghi rõ chấp nhận rủi ro nào.
 
-Ví dụ:
+## 3. Code (chủ repo)
 
-```
-┌────────────┐ ① POST + Idempotency-Key ┌─────────┐ ② ┌─────────────┐
-│ seller-web │ ───────────────────────▶ │ gateway │ ─▶ │  workspace  │
-└────────────┘                          └─────────┘    └──────┬──────┘
-                                                              │ ③ một transaction
-                                                       ┌──────▼──────────────┐
-                                                       │ PostgreSQL          │
-                                                       │ ★ idempotency_key   │
-                                                       └─────────────────────┘
-```
+Chủ repo code tới khi test đỏ ở bước 1 xanh. Claude:
 
-1. … 2. … 3. … (mỗi mũi tên một dòng; nhánh và mã trả ở bảng dưới)
+- Trả lời câu hỏi bằng giải thích và nguồn. Gợi ý theo mức tăng dần, không đưa code phần lõi.
+- Khi chủ repo báo xong một đoạn: chạy test, đọc diff, chỉ ra lỗi hành vi bằng một kịch bản cụ thể ("nếu pod chết sau dòng X thì…"), không sửa hộ.
+- Code đúng hành vi nhưng khác chi tiết test giả định (tên class, chữ ký): Claude sửa test.
+- Phần ngoài lõi mà chủ repo cần thêm (cấu hình, mapping, endpoint phụ): Claude làm luôn.
 
-**Xong khi** chủ repo chỉ đọc phần **Mục đích** mà nói lại được ticket để làm gì. Đọc hết tổng quan thì trả lời được: ticket dựng những gì, ở đâu, vì sao cần, và xong thì đo bằng gì.
+## 4. Review và hỏi vặn (Claude)
 
-## 2. Lập lộ trình
+1. Chạy toàn bộ test của repo; gọi skill `code-review` cho thay đổi của case. Lỗi thật thì viết test đỏ, chủ repo sửa phần lõi, Claude sửa phần còn lại.
+2. Hỏi vặn khoảng 10 câu kiểu phỏng vấn senior hoặc architect, chia vòng vài câu mỗi lượt. Các câu xoay quanh: vì sao cách này đúng, nó hỏng khi nào, scale lên 10 lần thì sao, khác gì phương án X, quan sát bằng metric nào, liên hệ lý thuyết đi kèm. Câu đầu dễ, câu sau sâu dần.
+3. Ghi vào mục `## Hỏi vặn` của file case: câu nào trả lời tốt, câu nào hổng, và kiến thức cần đọc thêm.
 
-Chia ticket thành các **bước**. Mỗi bước có phần code hoặc cấu hình để chủ repo tự làm, cho ra một kết quả kiểm được bằng một lệnh (test xanh, `curl` trả đúng, pod `Ready`, trace hiện trong Grafana), và đưa vào nhiều nhất một ý mới. Việc chỉ có test thì gộp vào bước có code mà test đó kiểm; Claude làm phần này.
+**Xong khi** các câu hổng đã được bù (đọc lại rồi trả lời lại) hoặc ghi thành việc đọc thêm.
 
-Trình bày dạng bảng: `# | Làm gì | Vì sao | Kiểm bằng`. Hỏi chủ repo duyệt, sửa, gộp hay tách bước.
+## 5. Ghi chú (chủ repo)
 
-**Xong khi** chủ repo duyệt lộ trình. Ghi lộ trình vào ticket dưới heading `## Lộ trình` thành checklist, để session sau tiếp tục được.
+Mục `## Ghi chú` của file case, tối đa một trang, viết để dùng lại khi phỏng vấn: **vấn đề → cách làm → trade-off → phương án đã loại → số đo** (nếu có). Claude góp ý chỗ sai hoặc mơ hồ, không viết thay.
 
-## 3. Đi từng bước
+## Kết case (Claude, không cần giao)
 
-Mỗi lượt trình bày một bước. Claude viết xong test (mục "Ai làm gì") rồi soạn bài theo thứ tự **làm trước, hiểu bản chất sau**:
+- Nối service nếu case cần đầu vào thật; gitops và đưa lên lab khi case cần đo trên môi trường thật. Số đo ghi vào `docs/experiments/`.
+- Commit và push các repo đã chạm, commit message có mã yêu cầu (nếu có) và số case, kèm dòng `Co-Authored-By`. Không đưa vào commit file chủ repo đang sửa dở mà case không chạm tới.
+- Cập nhật dòng case trong `learning-plan.md`: trạng thái, giờ thực tế (hỏi chủ repo nếu chưa ghi).
+- Không viết mục "Kết quả" dài; không cập nhật ma trận truy vết hay `docs/standards/` trừ khi case tạo ra chuẩn mới.
 
-1. **Bước này làm gì**: kết quả nhìn thấy được, vấn đề thật mà nó giải quyết, và một sơ đồ (theo mục "Sơ đồ" ở trên) hoặc bảng file để thấy toàn cảnh. Đọc phần này chưa cần kiến thức mới. Có điểm cần chốt thì nêu ngay sau đó dạng Q&A ngắn: bối cảnh, phương án, khuyến nghị.
-2. **Làm**: các thao tác theo thứ tự. Bước có nhiều file thì chia thành các phần nhỏ chạy được, mỗi phần kết thúc bằng một lệnh và kết quả mong đợi. Mỗi thao tác gồm:
-   - Một câu: làm gì, để đạt điều gì.
-   - **Mẫu đầy đủ** của code hoặc cấu hình, đúng phiên bản đang dùng (kiểm bằng context7 hoặc trang chính thức). Comment ngắn, chỉ nêu lý do mà code không tự nói lên. Đánh dấu chỗ chủ repo phải tự điền hay tự quyết.
-   - **Vì sao** (nếu có điểm không hiển nhiên): vài dòng ngay sau mẫu. Với cấu hình: trường này làm gì, vì sao chọn giá trị này, bỏ đi thì sao. Từ mới gặp lần đầu được giải thích bằng một câu tại chỗ; phần cần nói dài để sang mục 3.
-3. **Hiểu bản chất**: kiến thức mới, giải thích sau khi đã làm, đủ để dùng lại ở service khác. Mỗi khái niệm đi theo mạch: vấn đề → cơ chế (chỉ vào đoạn code vừa viết) → khi nào dùng, bẫy thường gặp → một nguồn chính thức. Phương án đã loại chỉ đưa vào khi so sánh giúp hiểu rõ hơn. Kỹ thuật test đáng học (ví dụ property-based testing, hoặc khi nó nằm trong `## Mục tiêu học`) được giải thích ngắn ở đây.
-4. **Xong khi**: lệnh kiểm, kết quả mong đợi, và hai hoặc ba câu hỏi để chủ repo tự kiểm mình đã hiểu bản chất.
+Báo lại ngắn: commit của từng repo, case kế tiếp, và lệnh `/huong-dan <số case kế>`.
 
-**Ngắn gọn**: mỗi ý chỉ nói một lần, ở nơi cần nhất. Phần chữ ngoài code block khoảng 1.200 từ trở xuống (`wc -w`); dài hơn thì cắt ý phụ hoặc tách bước. Bài không có phần giới thiệu test (tên file test, test kiểm gì; chốt 2026-12-04). Về test, bài chỉ nêu điều chủ repo cần biết để làm: lỗi biên dịch sẽ gặp khi test dùng class mới, và lệnh kiểm kèm kết quả mong đợi. Không có mục thử nghiệm (sửa hỏng một chỗ rồi xem kết quả) trong bài (chốt 2026-12-03): số đo Claude thu được khi tự kiểm mẫu, nếu giúp hiểu bản chất, thì nêu một câu ở "Hiểu bản chất"; số đo cần lưu ghi vào mục `## Kết quả` của ticket khi xong bước. Quá trình Claude tự kiểm mẫu thì không kể.
+## Viết cho chủ repo
 
-Artifact mức tối thiểu vẫn có mẫu và lý do, nhưng có thể bỏ mục 3 nếu không có kiến thức mới.
-
-Rồi:
-
-- **Chờ** chủ repo báo xong hoặc hỏi. Trả lời bằng giải thích và ví dụ, kèm nguồn.
-- **Review**: đọc diff, chạy lệnh kiểm, đối chiếu checklist trong `docs/standards/` và ADR. Nêu chỗ đúng, chỗ lệch chuẩn và vì sao, cách sửa. Chủ repo tự sửa code; Claude sửa test.
-- **Bước giao Claude làm hộ**: báo theo cùng thứ tự. Mục "Làm" thay bằng danh sách file đã đổi và những đoạn code cốt lõi nên đọc; "Hiểu bản chất" vẫn đầy đủ.
-
-**Xong bước khi** lệnh kiểm của bước đó pass và chủ repo đồng ý. Tick bước trong `## Lộ trình`.
-
-## 4. Kết ticket
-
-Claude tự làm cả mục này ngay sau khi bước cuối của lộ trình xong, không chờ giao, không soạn bài hướng dẫn (chốt 2026-12-03). Ngoại lệ của bảng "Ai làm gì": Claude tự sửa cả code chính theo kết quả review, tự commit và push.
-
-1. Chạy toàn bộ test của các repo đã chạm.
-2. Gọi skill `code-review` (mức high) cho toàn bộ thay đổi của ticket. Với mỗi lỗi thật: viết test đỏ trước, sửa, build xanh. Lỗi nhỏ không đáng sửa thì ghi lý do bỏ qua.
-3. Thu bằng chứng theo mục "Chuẩn production" trong CLAUDE.md (số đo, kết quả quét, trace) nếu ticket có artifact hạ tầng.
-4. Tick tiêu chí nghiệm thu trong ticket, cập nhật dòng tương ứng trong [ma trận truy vết](../requirements/traceability.md).
-5. Viết mục `## Bài học` trong ticket: 2–4 dòng về điều chủ repo học được, chỗ đã vấp, và câu chuyện "vấn đề, cách làm, số đo" kể được khi phỏng vấn. Kết quả review ghi vào `## Kết quả` (bảng `Điểm | Xử lý`).
-6. Commit và push từng repo theo quy trình của repo đó (build sạch, audit, theo dõi CI tới xanh), commit message có mã yêu cầu và dòng `Co-Authored-By`. Đặt `Status: resolved`, ghi SHA và CI vào ticket, rồi commit, push `docs`. Không đưa vào commit các file chủ repo đang sửa dở mà ticket không chạm tới.
-
-Báo lại ngắn: bảng commit và CI của từng repo, bảng điểm review đã sửa hay bỏ qua, và lệnh `/huong-dan` cho ticket kế. Không giải thích kiến thức, không câu hỏi tự kiểm. Chỉ dừng lại hỏi khi lỗi review đòi đổi hành vi hay thiết kế đã chốt trong ticket, hoặc CI đỏ mà không rõ nguyên nhân.
-
-**Xong khi** tiêu chí nghiệm thu đều tick, `Status: resolved`, mục `## Bài học` đã có, và mọi repo đã push với CI xanh.
+- Ngắn gọn; mỗi ý nói một lần. Không có bài hướng dẫn dài từng bước.
+- Sơ đồ chỉ vẽ ai nói chuyện với ai: khung `┌─┐`, mũi tên `──▶` có nhãn, tối đa khoảng 5 khung, rộng tối đa khoảng 80 ký tự. Logic và rẽ nhánh viết thành danh sách đánh số dưới sơ đồ.
+- Dùng đúng thuật ngữ trong [GLOSSARY](../GLOSSARY.md).
+- Ticket G1 cũ chỉ là tài liệu tham khảo cho case ([spec G1](../.scratch/g1-core-sync/spec.md) mục "Sửa phạm vi 2026-12-09").

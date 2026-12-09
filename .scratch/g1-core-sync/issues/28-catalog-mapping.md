@@ -1,6 +1,7 @@
 # 28: Ghép Listing với Master SKU (F3.3a, F3.3b, BR-14, BR-15)
 
-Status: ready-for-human
+Status: ready-for-agent
+Đổi 2026-12-09: Claude làm khi case cần đầu vào thật ([learning-plan](../../../learning-plan.md)); không còn là ticket học của chủ repo.
 Blocked by: 27
 Repos: services/catalog, docs
 Spec: [G1](../spec.md), mục "`catalog` (JPA)" (ghép), story 62–63, 65–66, 70

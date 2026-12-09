@@ -1,6 +1,7 @@
 # 22: `gitops` của connector và màn Shop
 
 Status: ready-for-agent
+Đổi 2026-12-09: phần UI tạm dừng; phần gitops Claude làm khi case cần ([ADR-0021](../../../adr/0021-learn-by-technical-case-not-by-ticket.md)).
 Blocked by: 12, 15, 18
 Repos: gitops, frontend/seller-web, docs
 Spec: [G1](../spec.md), story 37, 47

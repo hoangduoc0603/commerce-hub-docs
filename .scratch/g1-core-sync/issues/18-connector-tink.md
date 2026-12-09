@@ -1,6 +1,7 @@
 # 18: Mã hóa token sàn bằng Tink (N11, ADR-0016)
 
 Status: ready-for-human
+Gộp vào: case 4 ([learning-plan](../../../learning-plan.md), 2026-12-09). Chủ repo viết phần lõi; khung do Claude làm. Ticket này chỉ còn là tài liệu tham khảo.
 Blocked by: 17
 Repos: services/channel-connector, docs
 Spec: [G1](../spec.md), mục "Token", story 36

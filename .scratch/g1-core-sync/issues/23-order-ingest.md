@@ -1,6 +1,7 @@
 # 23: `order`: nhập `ChannelOrderSynced` và chi tiết đơn (F5.2c, BR-32, BR-33, N11)
 
-Status: ready-for-human
+Status: ready-for-agent
+Đổi 2026-12-09: Claude làm khi case cần đầu vào thật ([learning-plan](../../../learning-plan.md)); không còn là ticket học của chủ repo.
 Blocked by: 16, 20
 Repos: services/order, docs
 Spec: [G1](../spec.md), mục "Nhận event", "`order`", story 52–53, 91–92, 114–115

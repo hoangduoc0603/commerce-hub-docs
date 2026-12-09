@@ -1,6 +1,7 @@
 # 36: F3.3c: job tạo Master SKU hàng loạt từ Listing
 
 Status: ready-for-human
+Hoãn tới: sau case 9 (saga), theo [learning-plan](../../../learning-plan.md) 2026-12-09.
 Blocked by: 28
 Repos: services/catalog, docs
 Spec: [G1](../spec.md), mục "F3.3c", story 67, 69

@@ -1,6 +1,7 @@
 # 37: F3.3c: lấy tồn từ sàn làm tồn ban đầu (BR-21)
 
 Status: ready-for-human
+Hoãn tới: sau case 9 (saga), theo [learning-plan](../../../learning-plan.md) 2026-12-09.
 Blocked by: 08, 31, 36
 Repos: services/catalog, services/inventory, docs
 Spec: [G1](../spec.md), mục "F3.3c", story 68, 110

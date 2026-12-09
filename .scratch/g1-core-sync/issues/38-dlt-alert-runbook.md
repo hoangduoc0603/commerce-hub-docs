@@ -1,6 +1,7 @@
 # 38: Alert DLT, runbook phát lại, panel consumer lag
 
 Status: ready-for-agent
+Đổi 2026-12-09: Claude làm khi case cần ([learning-plan](../../../learning-plan.md) mục "Việc nền của Claude"); 40 rút gọn thành smoke bằng script.
 Blocked by: 25
 Repos: gitops, docs
 Spec: [G1](../spec.md), story 113, 115

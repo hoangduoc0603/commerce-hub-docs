@@ -1,6 +1,7 @@
 # 11: `seller-web`: BFF đăng nhập và màn Workspace
 
 Status: ready-for-agent
+Hoãn tới: khi mở lại frontend (tạm dừng 2026-12-09, [ADR-0021](../../../adr/0021-learn-by-technical-case-not-by-ticket.md)).
 Blocked by: 04, 08
 Repos: frontend/seller-web, platform, docs
 Spec: [G1](../spec.md), mục "`seller-web`", story 12, 14, 16, 19–20, 29, 103–105

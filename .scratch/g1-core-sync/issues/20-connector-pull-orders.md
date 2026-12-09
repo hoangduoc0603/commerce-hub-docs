@@ -1,6 +1,7 @@
 # 20: Kéo Order từ Shopee (F2.4a, F5.2b, F5.2c, BR-32, BR-33)
 
 Status: ready-for-human
+Gộp vào: case 2 ([learning-plan](../../../learning-plan.md), 2026-12-09). Chủ repo viết phần lõi; khung do Claude làm. Ticket này chỉ còn là tài liệu tham khảo.
 Blocked by: 19
 Repos: services/channel-connector, docs
 Spec: [G1](../spec.md), mục "Checkpoint", "ORDER", "Ánh xạ trạng thái", "ID", story 46–49, 52–54, 57

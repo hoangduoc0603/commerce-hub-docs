@@ -1,6 +1,7 @@
 # 32: Giữ và nhả tồn (F4.2a, F4.2b, BR-18, BR-20, ADR-0007)
 
 Status: ready-for-human
+Gộp vào: case 3 ([learning-plan](../../../learning-plan.md), 2026-12-09). Chủ repo viết phần lõi; khung do Claude làm. Ticket này chỉ còn là tài liệu tham khảo.
 Blocked by: 29, 31
 Repos: services/inventory, docs
 Spec: [G1](../spec.md), mục "Xử lý `OrderStockDemandChanged`", "Khóa", story 76, 80–81

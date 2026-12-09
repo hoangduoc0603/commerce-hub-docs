@@ -1,6 +1,7 @@
 # 24: Danh sách đơn gộp (F5.1a)
 
-Status: ready-for-human
+Status: ready-for-agent
+Đổi 2026-12-09: Claude làm khi case cần đầu vào thật ([learning-plan](../../../learning-plan.md)); không còn là ticket học của chủ repo.
 Blocked by: 23
 Repos: services/order, docs
 Spec: [G1](../spec.md), mục "REST" (cursor), "`order`", story 87–90

@@ -1,6 +1,7 @@
 # 13: `marketplace-sim`: ủy quyền, token, ký request, admin App/Shop (SIM-01..06)
 
 Status: ready-for-agent
+Đổi 2026-12-09: Claude làm khi case cần ([learning-plan](../../../learning-plan.md) mục "Việc nền của Claude"); 40 rút gọn thành smoke bằng script.
 Blocked by: — (có thể bắt đầu ngay)
 Repos: simulators/marketplace-sim, docs
 Spec: [G1](../spec.md), mục "`marketplace-sim`", story 94–99, 102

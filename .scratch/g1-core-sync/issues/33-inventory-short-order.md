@@ -1,6 +1,7 @@
 # 33: Short order và Oversell (BR-19, N5)
 
 Status: ready-for-human
+Gộp vào: case 3 ([learning-plan](../../../learning-plan.md), 2026-12-09). Chủ repo viết phần lõi; khung do Claude làm. Ticket này chỉ còn là tài liệu tham khảo.
 Blocked by: 32
 Repos: services/inventory, services/order, docs
 Spec: [G1](../spec.md), mục "Short order", "`order`" (nhập `ShortOrderChanged`), story 77–79, 82, 86

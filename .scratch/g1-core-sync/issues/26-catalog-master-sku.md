@@ -1,6 +1,7 @@
 # 26: `catalog`: Master SKU (F3.1a, BR-13)
 
-Status: ready-for-human
+Status: ready-for-agent
+Đổi 2026-12-09: Claude làm khi case cần đầu vào thật ([learning-plan](../../../learning-plan.md)); không còn là ticket học của chủ repo.
 Blocked by: 04, 16
 Repos: services/catalog, docs
 Spec: [G1](../spec.md), mục "`catalog` (JPA)", story 58–62

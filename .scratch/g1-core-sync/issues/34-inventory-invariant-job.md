@@ -1,6 +1,7 @@
 # 34: Job kiểm bất biến sổ cái (BR-29)
 
 Status: ready-for-human
+Gộp vào: case 3 ([learning-plan](../../../learning-plan.md), 2026-12-09). Chủ repo viết phần lõi; khung do Claude làm. Ticket này chỉ còn là tài liệu tham khảo.
 Blocked by: 32
 Repos: services/inventory, docs
 Spec: [G1](../spec.md), mục "BR-29", Testing Decisions (inventory), story 85

@@ -1,6 +1,7 @@
 # 12: Đưa `seller-web` lên lab, kiểm lát cắt đầu qua `edge`
 
 Status: ready-for-agent
+Hoãn tới: khi mở lại frontend (tạm dừng 2026-12-09, [ADR-0021](../../../adr/0021-learn-by-technical-case-not-by-ticket.md)).
 Blocked by: 10, 11
 Repos: gitops, docs
 Spec: [G1](../spec.md), story 7–20, 108

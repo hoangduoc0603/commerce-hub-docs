@@ -1,6 +1,7 @@
 # 17: Kết nối Shop qua OAuth (F2.1a, BR-08, BR-09)
 
 Status: ready-for-human
+Gộp vào: case 4 ([learning-plan](../../../learning-plan.md), 2026-12-09). Chủ repo viết phần lõi; khung do Claude làm. Ticket này chỉ còn là tài liệu tham khảo.
 Blocked by: 16
 Repos: services/channel-connector, docs
 Spec: [G1](../spec.md), mục "`channel-connector`" (Shop, OAuth), story 37–41

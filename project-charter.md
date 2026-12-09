@@ -81,7 +81,7 @@ Increment bám theo lộ trình C18. P0 được giao qua giai đoạn 0 đến 
 
 **Definition of Ready** cho một yêu cầu: có mã, có tiêu chí nghiệm thu, đã ghi các giả định chưa xác minh, đã biết service nào sở hữu nó.
 
-**Definition of Done** cho một increment:
+**Definition of Done** cho một increment (từ 2026-12-09 thay bằng tiêu chí "xong một case" trong [`learning-plan.md`](learning-plan.md), [ADR-0021](adr/0021-learn-by-technical-case-not-by-ticket.md)):
 - Tiêu chí nghiệm thu có test tự động.
 - Chạy trên cụm home lab qua GitOps.
 - Có metric và trace cho luồng mới.

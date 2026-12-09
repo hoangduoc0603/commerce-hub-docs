@@ -1,6 +1,7 @@
 # 40: Smoke trên lab, kiểm toán RAM, đóng G1
 
 Status: ready-for-agent
+Đổi 2026-12-09: Claude làm khi case cần ([learning-plan](../../../learning-plan.md) mục "Việc nền của Claude"); 40 rút gọn thành smoke bằng script.
 Blocked by: 01–39
 Repos: docs, gitops
 Spec: [G1](../spec.md), mục "Cổng ra khỏi G1"

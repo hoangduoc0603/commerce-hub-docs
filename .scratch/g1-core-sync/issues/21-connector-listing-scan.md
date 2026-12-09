@@ -1,6 +1,7 @@
 # 21: Quét Listing hằng ngày (F3.2a)
 
-Status: ready-for-human
+Status: ready-for-agent
+Đổi 2026-12-09: Claude làm khi case cần đầu vào thật ([learning-plan](../../../learning-plan.md)); không còn là ticket học của chủ repo.
 Blocked by: 19
 Repos: services/channel-connector, docs
 Spec: [G1](../spec.md), mục "LISTING", story 50–51

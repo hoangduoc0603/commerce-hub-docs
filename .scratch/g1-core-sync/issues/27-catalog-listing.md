@@ -1,6 +1,7 @@
 # 27: `catalog`: nhận Listing (F3.2a)
 
-Status: ready-for-human
+Status: ready-for-agent
+Đổi 2026-12-09: Claude làm khi case cần đầu vào thật ([learning-plan](../../../learning-plan.md)); không còn là ticket học của chủ repo.
 Blocked by: 21, 26
 Repos: services/catalog, docs
 Spec: [G1](../spec.md), mục "`catalog` (JPA)" (dòng `listing`), story 51, 64
