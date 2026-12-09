@@ -140,6 +140,7 @@ Sau đó Sync app `keycloak` để Job chạy.
 |---|---|
 | `keycloak-config-cli` | 1. Seal lại theo [sealing-key.md](sealing-key.md) (256 bit hex, pipe thẳng sang `kubeseal`), commit, push. Sync đầu tiên sau đó **sẽ lỗi 401** vì Keycloak còn secret cũ. 2. Chạy script bootstrap. 3. Sync lại. |
 | `realm-commerce-hub` (`SMOKE_TEST_CLIENT_SECRET`) | Seal lại, commit, push. Job ghi secret mới vào client `smoke-test`. Cập nhật secret ở repo `e2e` (ticket 31). |
+| `realm-commerce-hub` (`SELLER_WEB_CLIENT_SECRET`, `CATALOG_CLIENT_SECRET`, G1-08) | Seal key mới (mỗi key seal riêng rồi chèn vào `encryptedData` bằng `yq`, như ghi đầu file), đồng thời seal lại bản sao ở namespace `seller-web` hoặc `catalog` và tăng `secretRevision` trong values của ứng dụng, **cùng một commit**. Job ghi secret mới vào client; giữa lúc Job chạy xong và pod ứng dụng khởi động lại, ứng dụng dùng secret cũ và nhận `invalid_client`. |
 
 Lệnh seal (thay tên Secret và key):
 
@@ -159,12 +160,29 @@ Các bước UI dưới đây **chưa chạy thử** (G0-11 kiểm tương đư�
 
 1. Vào Admin Console (mục đầu), đăng nhập bằng admin realm `master`.
 2. Đổi realm (góc trên bên trái) sang **commerce-hub**. **Users → Create user**:
-   - *Username*, *Email* (realm cho đăng nhập bằng email), bật *Email verified*.
+   - *Email* (realm dùng email làm username từ G1-08), bật *Email verified*.
    - *Join groups*: chọn `ops-admin`.
-3. Tab **Credentials → Set password**, tắt *Temporary*. Realm G0 chưa có `passwordPolicy` (G1); vẫn dùng mật khẩu dài, ngẫu nhiên, lưu trong trình quản lý mật khẩu.
-4. Kiểm: mở <https://auth.lab.internal/realms/commerce-hub/account/> (qua `edge`), đăng nhập bằng email và mật khẩu vừa đặt. Vào được trang Account là đạt. Nhập sai 5 lần liên tiếp sẽ bị khóa 15 phút (BR-02); chờ hết 15 phút, hoặc mở khóa bằng công tắc *Temporarily locked* ở trang chi tiết user (**chưa kiểm trên UI**; API tương đương đã dùng ở G0-11: `DELETE /admin/realms/commerce-hub/attack-detection/brute-force/users/{id}`).
+3. Tab **Credentials → Set password**, tắt *Temporary*. Realm bắt tối thiểu 10 ký tự (`passwordPolicy`, G1-08); vẫn dùng mật khẩu dài, ngẫu nhiên, lưu trong trình quản lý mật khẩu.
+4. Kiểm: trang Account của Keycloak đã tắt từ G1-08 (client `account-console`), nên đăng nhập qua `seller-web`: mở <https://app.lab.internal> khi `seller-web` đã lên (G1-12). Trước đó, mở URL đăng nhập của client `seller-web` (`https://auth.lab.internal/realms/commerce-hub/protocol/openid-connect/auth?client_id=seller-web&response_type=code&scope=openid&redirect_uri=https%3A%2F%2Fapp.lab.internal%2Fauth%2Fcallback&code_challenge=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx&code_challenge_method=S256`): đăng nhập đúng thì trình duyệt chuyển tới `https://app.lab.internal/auth/callback?…&code=…` (trang lỗi vì chưa có `seller-web` là bình thường). Nhập sai 5 lần liên tiếp sẽ bị khóa 15 phút (BR-02); chờ hết 15 phút, hoặc mở khóa bằng công tắc *Temporarily locked* ở trang chi tiết user (**chưa kiểm trên UI**; API tương đương đã dùng ở G0-11: `DELETE /admin/realms/commerce-hub/attack-detection/brute-force/users/{id}`).
 
 Kiểm không cần đăng nhập Keycloak: `P=$(kubectl get cluster pg-main -n postgres -o jsonpath='{.status.currentPrimary}')` rồi `kubectl exec -n postgres "$P" -c postgres -- psql -d keycloak -c "select u.username from user_entity u join user_group_membership m on m.user_id = u.id join keycloak_group g on g.id = m.group_id join realm r on r.id = u.realm_id where r.name = 'commerce-hub' and g.name = 'ops-admin'"`.
+
+## Platform Admin
+
+Platform Admin (GLOSSARY) là user realm `commerce-hub` có realm role `platform-admin`. Không tạo được qua trang đăng ký (SRS chương PA); tạo tay. Role này chỉ vào token của client `admin-web` (khai sẵn, tắt tới khi có ứng dụng). Browser flow `browser-commerce-hub` bắt OTP với mọi user có role này, ở mọi client: lần đăng nhập đầu tiên sau khi gán role, Keycloak bắt cài ứng dụng OTP rồi mới cho vào (đo 2026-12-09, test `test_platform_admin_…` trong `gitops/scripts/test_realm_commerce_hub.py`).
+
+Tạo: làm như mục trên tới bước 3 (không vào group `ops-admin`), rồi tab **Role mapping → Assign role → Filter by realm roles → `platform-admin`**. Các bước UI **chưa chạy thử**; test gán role bằng admin API (`POST /admin/realms/commerce-hub/users/{id}/role-mappings/realm`).
+
+Thu hồi: gỡ role. Phiên SSO đang có giữ nguyên tới khi hết hạn; muốn cắt ngay thì tab **Sessions → Sign out** của user đó.
+
+### Đặt mật khẩu tạm cho nhà bán (F1.1b, story 15)
+
+Không có quên mật khẩu tự phục vụ (SRS 1.5). Ở G1 chưa có ứng dụng `admin-web`, và role `platform-admin` không mang quyền quản trị Keycloak, nên người làm việc này là admin realm `master` qua Admin Console (mục đầu):
+
+1. Realm **commerce-hub → Users**, tìm theo email.
+2. Tab **Credentials → Reset password**: mật khẩu tạm ≥ 10 ký tự, **bật *Temporary***. Gửi mật khẩu tạm cho nhà bán qua kênh khác email.
+3. Nhà bán đăng nhập bằng mật khẩu tạm thì Keycloak bắt đặt mật khẩu mới trước khi vào; mật khẩu cũ hết dùng được ngay (đo 2026-12-09, test `test_story15_…`).
+4. Nếu Account đang bị khóa vì BR-02: chi tiết user, tắt công tắc *Temporarily locked* (API: `DELETE /admin/realms/commerce-hub/attack-detection/brute-force/users/{id}`).
 
 ## Sự cố
 
