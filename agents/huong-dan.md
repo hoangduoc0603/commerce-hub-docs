@@ -9,7 +9,7 @@ Từ 2026-12-09 đơn vị công việc là **case kỹ thuật** trong [`learni
 | Phần | Ai làm |
 |---|---|
 | Đề bài, test đỏ, khung service (Initializr, cấu hình, Dockerfile, CI, migration khung), CRUD và consumer thường, đầu vào giả lập | Claude, trước khi chủ repo bắt đầu |
-| Thiết kế ngắn và code **phần lõi** của case | **Chủ repo**. Claude không viết hộ phần lõi, kể cả khi được nhờ; chỉ gợi ý theo mức tăng dần (câu hỏi dẫn → tên khái niệm → đoạn giả mã) |
+| Trả lời phản biện thiết kế (hỏi đáp trong phiên, không viết file) và code **phần lõi** của case | **Chủ repo**. Claude không viết hộ phần lõi, kể cả khi được nhờ; chỉ gợi ý theo mức tăng dần (câu hỏi dẫn → tên khái niệm → đoạn giả mã) |
 | Test cốt lõi của case (bất biến, tranh chấp) | Chủ repo viết ít nhất một test; Claude viết phần còn lại |
 | Review, hỏi vặn, nối service, gitops, lab, commit, sửa CI (Trivy, Dependabot) | Claude |
 | Ghi chú một trang | Chủ repo; Claude góp ý |
@@ -31,13 +31,18 @@ Trước khi viết test, chạy `git status` ở repo liên quan để giữ ng
 
 Báo chủ repo bằng một đoạn ngắn: đề bài ở đâu, lệnh chạy test, đọc gì trước.
 
-## 2. Thiết kế (chủ repo, Claude phản biện)
+## 2. Thiết kế (hỏi đáp trong phiên: Claude hỏi, chủ repo trả lời)
 
-Chủ repo viết khoảng nửa trang vào mục `## Thiết kế` của file case: chọn cơ chế nào, vì sao, loại phương án nào, chỗ nào chưa chắc. Claude phản biện theo kiểu `/grilling`, mỗi lượt vài câu: kịch bản phá thiết kế (crash giữa chừng, hai instance, retry, sai thứ tự, clock lệch), chi phí, cách quan sát. Claude không đưa ra thiết kế thay. Khi chủ repo hỏi thẳng "nên chọn gì" thì nêu khuyến nghị kèm lý do.
+Sửa 2026-12-10 (chủ repo chốt): chủ repo **không viết thiết kế vào file**. Claude hỏi trong phiên học, chủ repo trả lời ngay trong chat (trả lời ngắn cũng được). Thiết kế hình thành dần qua các câu trả lời; có thể đan xen với code, không bắt buộc xong thiết kế rồi mới code.
 
-Quyết định khó đảo ngược thì chủ repo viết ADR (format ngắn như [ADR-0002](../adr/0002-reserve-stock-on-first-sight.md)).
+- Claude hỏi theo kiểu `/grilling`, mỗi lượt 2–4 câu. Mỗi câu tự đủ bối cảnh: nêu kịch bản cụ thể (crash giữa chừng, hai instance, retry, sai thứ tự, clock lệch), chi phí hoặc cách quan sát, trích đúng dòng code hay số đo liên quan, để chủ repo không phải mở file mới hiểu câu hỏi.
+- Claude không đưa ra thiết kế thay. Khi chủ repo hỏi thẳng "nên chọn gì" hoặc nói phần đó không cần học, Claude nêu khuyến nghị kèm lý do và làm luôn phần đó nếu nó không phải phần lõi.
+- Câu trả lời mâu thuẫn với code hoặc với số đo thì hỏi lại bằng kịch bản đó, không sửa hộ.
+- Claude ghi **mục `## Quyết định` trong file case**, vài dòng: quyết định đã chốt, lý do theo lời chủ repo, rủi ro chấp nhận. Chủ repo không phải viết hay sửa mục này. Đây là nguồn cho ghi chú một trang ở bước 5.
 
-**Xong khi** thiết kế trả lời được mọi kịch bản Claude đưa ra, hoặc ghi rõ chấp nhận rủi ro nào.
+Quyết định khó đảo ngược thì Claude viết ADR (format ngắn như [ADR-0002](../adr/0002-reserve-stock-on-first-sight.md)) từ câu trả lời của chủ repo, chủ repo duyệt.
+
+**Xong khi** chủ repo đã trả lời được mọi kịch bản Claude đưa ra, hoặc nói rõ chấp nhận rủi ro nào (Claude ghi vào mục `## Quyết định`).
 
 ## 3. Code (chủ repo)
 

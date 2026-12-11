@@ -8,7 +8,7 @@ Chốt 2026-12-09 ([ADR-0021](adr/0021-learn-by-technical-case-not-by-ticket.md)
 
 | # | Case | Chủ repo tự viết phần lõi | Service | Lý thuyết đi kèm | Giờ dự kiến | Giờ thực tế | Trạng thái |
 |---|---|---|---|---|---|---|---|
-| 1 | Consumer idempotent: version guard, DLT, rebalance | Áp event bằng upsert có điều kiện; phân loại lỗi retry hay DLT | `channel-connector` (bản sao Member) | Consumer group, offset, ngữ nghĩa giao nhận (DDIA ch. 11) | 15 | 0 | Chưa bắt đầu |
+| 1 | Consumer idempotent: version guard, DLT, rebalance | Áp event bằng upsert có điều kiện; phân loại lỗi retry hay DLT | `order` nhập `ChannelOrderSynced` (đổi 2026-12-09, [case 1](cases/01-consumer-idempotent.md)) | Consumer group, offset, ngữ nghĩa giao nhận (DDIA ch. 11) | 15 | chưa ghi | Xong (2026-12-11) |
 | 2 | Hàng đợi có lease: `SKIP LOCKED`, lease hết hạn, checkpoint at-least-once | Claim, gia hạn và nhả job; hai instance không làm trùng | `channel-connector` | MVCC và khóa dòng của PostgreSQL; lease và fencing token (DDIA ch. 7–8) | 20 | 0 | Chưa bắt đầu |
 | 3 | Oversell và sổ cái tồn kho | `reserve`/`release` dưới tranh chấp, invariant, property-based test | `inventory` | Isolation level, lost update, write skew (DDIA ch. 7); JCIP ch. 2–3 | 25 | 0 | Chưa bắt đầu |
 | 4 | Token xoay vòng: single-flight refresh, AEAD | Một lần refresh khi nhiều luồng cùng hết hạn | `channel-connector` | `java.util.concurrent`, `CompletableFuture`, khóa (JCIP ch. 5, 14); OAuth refresh | 15 | 0 | Chưa bắt đầu |
@@ -28,7 +28,7 @@ DDIA: *Designing Data-Intensive Applications*. JCIP: *Java Concurrency in Practi
 Chi tiết ở [`agents/huong-dan.md`](agents/huong-dan.md). Mỗi case có một file `docs/cases/NN-<slug>.md`.
 
 1. **Đề bài** (Claude): vấn đề production, ràng buộc, test đỏ ở seam đã thống nhất, khung service và đầu vào giả lập. Không kèm lời giải.
-2. **Thiết kế** (chủ repo): nửa trang, chọn cách nào và loại cách nào. Claude phản biện. Quyết định khó đảo ngược thì viết thành ADR.
+2. **Thiết kế** (hỏi đáp trong phiên, sửa 2026-12-10): Claude hỏi và phản biện, chủ repo trả lời trong chat, không viết file. Claude ghi quyết định đã chốt vào mục `## Quyết định` của file case; quyết định khó đảo ngược thì Claude viết ADR, chủ repo duyệt.
 3. **Code** (chủ repo): tự viết phần lõi tới khi test xanh. Kẹt thì hỏi; Claude gợi ý, không viết hộ phần lõi.
 4. **Review và hỏi vặn** (Claude): review code, rồi hỏi khoảng 10 câu kiểu phỏng vấn senior hoặc architect. Điểm yếu ghi vào file case.
 5. **Ghi chú** (chủ repo): một trang về vấn đề, cách làm, trade-off, phương án đã loại, số đo. Dùng lại khi phỏng vấn.

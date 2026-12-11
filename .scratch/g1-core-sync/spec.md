@@ -203,7 +203,7 @@ Chủ repo rà kế hoạch học ([ADR-0021](../../adr/0021-learn-by-technical-
 
 | Nhóm | Ticket | Xử lý |
 |---|---|---|
-| Phần lõi của case | 16 (case 1); 19, 20 (case 2); 31–34 (case 3); 17, 18 (case 4) | Chủ repo viết phần lõi trong case; khung quanh nó do Claude làm |
+| Phần lõi của case | 23 (case 1, đổi từ 16 ngày 2026-12-09); 19, 20 (case 2); 31–34 (case 3); 17, 18 (case 4) | Chủ repo viết phần lõi trong case; khung quanh nó do Claude làm |
 | Khái niệm chủ repo đã làm (consumer thường, CRUD, REST, upsert) | 21, 23, 24, 26, 27, 28, 29 | Claude làm khi case cần đầu vào thật |
 | F3.3c | 36, 37, 39 | Hoãn; job thành công một phần học lại ở case 9 (saga) |
 | Frontend | 11, 12; phần UI của 22, 25, 30, 35 | Tạm dừng |

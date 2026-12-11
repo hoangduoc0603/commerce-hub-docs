@@ -34,3 +34,7 @@ Quyết định này thay mục "Cách làm việc" và phần "Mức đầy đ�
 - Ma trận truy vết lạc hậu dần. Chỉ cập nhật khi đóng một giai đoạn hoặc khi cần trả lời "yêu cầu X đã có chưa".
 - Code khung do Claude viết có thể khác phong cách chủ repo. Chủ repo đọc lướt khi review; chỗ nào không hiểu thì hỏi, không bắt buộc phải tự viết lại.
 - Phải theo dõi giờ thực tế để biết 250 giờ có đủ không. Xét lại danh sách case sau case 2.
+
+## Ghi chú
+
+- 2026-12-10: Đổi cách làm bước thiết kế (chủ repo chốt, case 1). Chủ repo không viết thiết kế vào file case; Claude hỏi và phản biện trong phiên, chủ repo trả lời trong chat. Claude ghi quyết định đã chốt vào mục `## Quyết định` của file case. Lý do: viết nửa trang trước khi code là việc nặng mà ít học được; hỏi đáp bám theo code và số đo thật thì lộ chỗ hổng nhanh hơn. Chia vai khác giữ nguyên ([huong-dan.md](../agents/huong-dan.md) mục 2).
