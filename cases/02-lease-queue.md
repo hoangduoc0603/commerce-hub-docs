@@ -1,7 +1,7 @@
 # Case 2: Hàng đợi có lease — `SKIP LOCKED`, lease hết hạn, checkpoint at-least-once
 
 Trạng thái: **xong (2026-12-13)**. 31/31 test xanh. Claude viết phần lõi theo yêu cầu của chủ repo, trên khung chủ repo đã bắt đầu. Chủ repo kết case mà không làm vòng hỏi vặn, không viết ghi chú và không tự viết test; mục `## Quyết định` và `## Điểm cần học` thay cho ghi chú.
-Service: `channel-connector` (repo mới `services/channel-connector`), việc `ORDER` (F2.4a, F5.2b, [ADR-0015](../adr/0015-marketplace-sync-as-postgres-work-queue.md)). Ticket tham khảo: [G1-19](../.scratch/g1-core-sync/issues/19-connector-lease-token.md) (phần hàng đợi; phần TOKEN thuộc case 4), [G1-20](../.scratch/g1-core-sync/issues/20-connector-pull-orders.md) (phần checkpoint).
+Service: `channel-connector` (repo [`commerce-hub-channel-connector`](https://github.com/hoangduoc0603/commerce-hub-channel-connector), thư mục `services/channel-connector`), việc `ORDER` (F2.4a, F5.2b, [ADR-0015](../adr/0015-marketplace-sync-as-postgres-work-queue.md)). Ticket tham khảo: [G1-19](../.scratch/g1-core-sync/issues/19-connector-lease-token.md) (phần hàng đợi; phần TOKEN thuộc case 4), [G1-20](../.scratch/g1-core-sync/issues/20-connector-pull-orders.md) (phần checkpoint).
 
 ## Vấn đề production
 
@@ -99,7 +99,7 @@ Thêm khi viết code (2026-12-13):
 ## Khung đã dựng
 
 ```text
-services/channel-connector/                (repo mới, chưa có remote)
+services/channel-connector/                (repo commerce-hub-channel-connector)
   build.gradle, settings.gradle            Boot 4.2.0, Java 25, JDBC, Flyway, Kafka, Actuator, java-uuid-generator
   src/main/resources/application.yaml      producer acks=all, idempotence, JSON không type header; connector.sync.*
   …/db/migration/V202612111200__create_shop_and_sync_cursor.sql   shop, sync_cursor, RLS
