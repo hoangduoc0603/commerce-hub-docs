@@ -1,7 +1,7 @@
 # Case 3: Oversell và sổ cái tồn kho — khóa, bất biến, property-based test
 
-Trạng thái: **lõi xong, chưa kết case** (đề bài và lõi 2026-12-13). Theo yêu cầu của chủ repo, Claude viết cả phần lõi và `StockPropertyTests`, bỏ qua vòng phản biện; chưa hỏi vặn, chưa có ghi chú.
-Service: `inventory` (thư mục `services/inventory`), yêu cầu F4.1a, F4.1b, F4.2a, F4.2b, F4.3a, BR-16 tới BR-21, BR-28, BR-29, N5, N16, [ADR-0007](../adr/0007-stock-balance-plus-ledger-in-one-transaction.md). Ticket tham khảo: [G1-31](../.scratch/g1-core-sync/issues/31-inventory-ledger.md), [32](../.scratch/g1-core-sync/issues/32-inventory-reservation.md), [33](../.scratch/g1-core-sync/issues/33-inventory-short-order.md), [34](../.scratch/g1-core-sync/issues/34-inventory-invariant-job.md).
+Trạng thái: **xong (2026-12-13)**. 66/66 test xanh. Theo yêu cầu của chủ repo, Claude viết cả phần lõi và `StockPropertyTests`, bỏ qua vòng phản biện. Chủ repo kết case mà không làm vòng hỏi vặn và không viết ghi chú; mục `## Quyết định` và `## Điểm cần học` thay cho ghi chú.
+Service: `inventory` (repo [`commerce-hub-inventory`](https://github.com/hoangduoc0603/commerce-hub-inventory), thư mục `services/inventory`), yêu cầu F4.1a, F4.1b, F4.2a, F4.2b, F4.3a, BR-16 tới BR-21, BR-28, BR-29, N5, N16, [ADR-0007](../adr/0007-stock-balance-plus-ledger-in-one-transaction.md). Ticket tham khảo: [G1-31](../.scratch/g1-core-sync/issues/31-inventory-ledger.md), [32](../.scratch/g1-core-sync/issues/32-inventory-reservation.md), [33](../.scratch/g1-core-sync/issues/33-inventory-short-order.md), [34](../.scratch/g1-core-sync/issues/34-inventory-invariant-job.md).
 
 ## Vấn đề production
 
@@ -34,7 +34,7 @@ Service: `inventory` (thư mục `services/inventory`), yêu cầu F4.1a, F4.1b,
 
 **Chủ repo tự chọn**: cách viết SQL khóa và cập nhật số dư; chia class; cách tìm các Order cần gỡ cờ; cách viết kiểm bất biến; đổi schema bằng migration mới.
 
-**Ngoài case**: Kafka (consumer, DLT, phát `ShortOrderChanged`), REST, `Idempotency-Key`, quyền, job 5 phút và metric, Dockerfile, CI, gitops. Claude làm khi kết case.
+**Ngoài case**: Kafka (consumer, DLT, phát `ShortOrderChanged`), REST, `Idempotency-Key`, quyền, job 5 phút và metric, Dockerfile, CI, gitops. Không làm khi kết case (2026-12-13): test của case đi qua cổng vào, không cần đầu vào thật, và `order` chưa phát `OrderStockDemandChanged`. Nối luồng `order` → `inventory` khi một case cần đầu vào thật: case 5 (outbox ở `order`) hoặc case 9 (saga `order`, `inventory`).
 
 ## Seam và test đỏ
 
@@ -107,3 +107,29 @@ Chủ repo giao Claude viết lõi (2026-12-13), nên các quyết định dư�
 8. **Property-based test kiểu so với mô hình**, JUnit thường, 30 seed × 40 bước, tái hiện bằng `-Dinventory.seed=<n>`. Kiểm sau mỗi bước: BR-29 (hai cách độc lập), số dư từng SKU, Reservation mở từng Order, không có cờ nằm lại, Order vừa giữ vào SKU âm thì có cờ. Bốn bản cố ý làm sai (bỏ version guard, không gỡ cờ sau khi nhả, Oversell chỉ khi vừa qua 0, tính cả SKU chưa khai báo) làm đỏ 29, 28, 25 và 9 trên 30 seed.
 
 Đo (2026-12-13, Mac, Testcontainers): 66/66 test xanh; `StockPropertyTests` khoảng 11 s, `StockConcurrencyTests` khoảng 6 s.
+
+## Điểm cần học
+
+Xếp theo thứ tự nên học. Cột cuối là chỗ xem trong code (`adapter/out/persistence/` viết tắt là `persistence/`).
+
+| # | Kỹ thuật | Câu phải trả lời được | Xem ở |
+|---|---|---|---|
+| 1 | Lost update ở READ COMMITTED | Đọc rồi ghi trong Java, cộng tại chỗ (`reserved = reserved + n`) và `SELECT … FOR UPDATE` khác nhau thế nào khi hai đơn cùng mua món cuối; vì sao case này cần cách thứ ba | `persistence/JdbcStockItemRepository.lockAll`, `BR19_lastUnitSoldTwice` |
+| 2 | Thứ tự khóa chống deadlock | Vì sao khóa mọi SKU trong một câu `ORDER BY master_sku_id`; thứ tự toàn cục giữa khóa Order, `stock_item`, `order_inventory_state` | `StockDemandService`, `F4_2a_ordersSharingSkusInDifferentOrderNeverFail` |
+| 3 | Dòng chưa tồn tại (materializing conflicts) | `FOR UPDATE` trên dòng chưa có khóa được gì (PostgreSQL không có gap lock); `INSERT … ON CONFLICT DO NOTHING` làm bên sau chờ thế nào; khóa tư vấn theo SKU cũng đúng nhưng vì sao không chọn (chỉ là quy ước, thêm nhánh code, dòng đằng nào cũng phải có) | `JdbcStockItemRepository.lockAll`, `BR18_twoOrdersMeetingANewSkuAtOnceBothReserve` |
+| 4 | Khóa tư vấn theo transaction | Vì sao dùng cho Order mà không dùng cho `stock_item`; vì sao phải là bản `_xact_` khi đi qua PgBouncer `transaction` | `persistence/JdbcOrderInventoryStateRepository.lockOrder` |
+| 5 | Idempotent theo trạng thái đích | Version guard cộng tính chênh lệch thay cho inbox; vì sao nhả trước rồi giữ sau | `StockDemandService`, hai test `BR20_…` |
+| 6 | Write skew | Khác lost update ở đâu; vì sao khóa dòng mình ghi không đủ; vì sao phải khóa dòng Order chung rồi xét lại bằng một câu **mới** | `JdbcOrderInventoryStateRepository.clearShortIfCovered`, `BR19_twoSkusRestockedAtOnceClearTheShortOrder` |
+| 7 | Sổ cái chỉ thêm và kiểm bất biến | Vì sao `REVOKE` thay vì tin code; vì sao kiểm bằng một câu SQL thì không báo động giả | `StockAuditService`, `LedgerAppendOnlyTests`, `StockAuditTests` |
+| 8 | Property-based test so với mô hình | Mô hình là gì; seed dùng để làm gì; làm sao biết test bắt được lỗi thật (bốn bản cố ý làm sai) | `StockPropertyTests` |
+| 9 | Chọn cơ chế | Khóa bi quan, ghi nguyên tử, optimistic, SERIALIZABLE: mỗi cách hỏng khi nào; SKU hot trong flash sale thì cách nào chịu được | Mục `## Quyết định`, quyết định 1 |
+
+## Hỏi vặn
+
+Không làm (chủ repo chọn khi kết case). Cột "Câu phải trả lời được" ở mục `## Điểm cần học` dùng để tự kiểm.
+
+Các câu chủ repo hỏi trong phiên (2026-12-13), mỗi câu đã có câu trả lời kèm sơ đồ: ba cách cập nhật tồn (đọc rồi ghi, cộng tại chỗ, `FOR UPDATE`); chèn trước rồi khóa; cấu trúc `INSERT … SELECT … unnest` và bản tương đương ở MySQL; khóa tư vấn thay cho chèn trước; write skew và chỗ chặn trong code. Câu trả lời đã gộp vào cột thứ ba của bảng trên.
+
+## Ghi chú
+
+Không viết (chủ repo chọn khi kết case).
