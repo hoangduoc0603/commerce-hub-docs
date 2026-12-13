@@ -49,4 +49,4 @@ Cặp mẫu, với `shopId = 019b0a5e-7c00-7000-8000-000000000001` (kiểm chéo
 | `listingId`, sản phẩm `100200301`, không biến thể | `dd7307a1-30cc-5f8d-885a-958d0f813114` |
 | `orderLineId` của hai ID ở dòng 1 và 2 | `897703a1-c371-5b94-ae7e-b9ae1e7f987e` |
 
-Warehouse mặc định (`v5(workspaceId, "default-warehouse")`) ghi cặp mẫu khi làm `inventory` (case 3).
+Warehouse mặc định (bổ sung 2026-12-13, case 3; bản gốc: `WarehouseIds` của `inventory`): `warehouseId = v5(workspaceId, "default-warehouse")`. Cặp mẫu: `workspaceId = 019b0a5e-7c00-7000-8000-0000000000aa` cho `9d843895-401a-56eb-8c9f-b9a76730a9e0`.
