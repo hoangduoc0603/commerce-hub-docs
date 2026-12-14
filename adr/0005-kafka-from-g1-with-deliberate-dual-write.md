@@ -30,4 +30,4 @@ Bối cảnh ở ticket [08 Giao tiếp giữa service ở G1](../.scratch/archi
 ## Sửa đổi
 
 - 2026-11-13 ([ticket 11](../.scratch/architecture-g0-g1/issues/11-service-template.md)): ở Giai đoạn 1 **không có bảng inbox**. Cả sáu event G1 đều mang trạng thái đầy đủ kèm version ([ticket 09](../.scratch/architecture-g0-g1/issues/09-g1-contracts.md)), nên consumer idempotent bằng version guard (upsert `WHERE stored_version < :v`). Inbox quay lại khi có event không mang trạng thái (lệnh, thông báo, từ Giai đoạn 2).
-- 2026-12-14 ([case 5](../cases/05-transactional-outbox.md)): `workspace` thay dual-write bằng transactional outbox (bảng `member_outbox` và một relay polling, chọn bằng advisory lock). Đúng như ADR dự kiến, chỉ thay bản cài đặt của port `MemberEventPublisher`; code domain không đổi. Debezium chưa làm.
+- 2026-12-14 ([case 5](../cases/05-transactional-outbox.md)): `workspace` thay dual-write bằng transactional outbox (bảng `member_outbox` và một relay polling, chọn bằng advisory lock). Đúng như ADR dự kiến, chỉ thay bản cài đặt của port `MemberEventPublisher`; code domain không đổi. Không làm Debezium.

@@ -1,6 +1,6 @@
 # Case 5: Transactional outbox thay dual-write
 
-Trạng thái: **bản polling xong (2026-12-14)**, Debezium (CDC) chưa làm. 203/203 test của `workspace` xanh. Chủ repo bắt đầu tự làm (outbox + `@Scheduled` + ShedLock) rồi dừng giữa chừng và giao Claude rollback, làm nốt cả case. Không có vòng phản biện, không hỏi vặn, không có ghi chú; mục `## Quyết định` và `## Điểm cần học` thay cho ghi chú.
+Trạng thái: **xong (2026-12-14)**, chỉ có bản polling. Chủ repo kết case mà không làm Debezium (CDC); câu hỏi CDC ở mục `## Điểm cần học` vẫn dùng để tự kiểm. 203/203 test của `workspace` xanh, cả ở máy lẫn job `check` của CI. Job `image` của commit `0be636c` đỏ ở bước Trivy, do 3 CVE HIGH của glibc trong base image `eclipse-temurin:25-jre-noble`, không do code của case. Chủ repo bắt đầu tự làm (outbox + `@Scheduled` + ShedLock) rồi dừng giữa chừng và giao Claude rollback, làm nốt cả case. Không có vòng phản biện, không hỏi vặn, không có ghi chú; mục `## Quyết định` và `## Điểm cần học` thay cho ghi chú.
 Service: `workspace` (repo `services/workspace`), event `MemberChanged` trên `workspace.members`. Yêu cầu liên quan: F1.2a, N11, N12, [ADR-0005](../adr/0005-kafka-from-g1-with-deliberate-dual-write.md), [ADR-0008](../adr/0008-keycloak-authn-only-members-replicated-via-kafka.md).
 
 Chọn `workspace`, không chọn `order`: `order` chưa phát event nào. `workspace` đã có đúng bản "trước" mà ADR-0005 dựng sẵn để đo: port `MemberEventPublisher` gọi trong transaction, bản cài đặt gửi sau commit (`@TransactionalEventListener(AFTER_COMMIT)`), và lệnh phát lại để vá event mất.
@@ -102,7 +102,7 @@ Chủ repo giao Claude làm cả case (2026-12-14), nên các quyết định d�
 - Dòng có payload hỏng (không đọc lại được thành `MemberChanged`) sẽ chặn cả hàng đợi, vì relay dừng ở dòng lỗi đầu tiên. Payload do chính service ghi nên khó xảy ra. Metric tuổi sẽ báo khi có chuyện; chưa có bảng dead-letter.
 - Lần phát lại chen với một PUT trên cùng Member có thể ghi bản cũ vào outbox sau bản mới (lần phát lại đọc version N, PUT commit N+1 với id nhỏ hơn). Consumer có version guard nên không áp bản cũ, nhưng topic compacted giữ bản cũ cho tới lần đổi sau. Lỗi này có từ G1.
 - Job 500 ms tạo một trace (span scheduled và span JDBC) cho mỗi lượt, kể cả khi không có gì để gửi, mà sampling đang ở 100%. Có thể lọc bằng `ObservationPredicate` nếu Tempo bị nhiễu.
-- Debezium (transaction log tailing) chưa làm. Số đo trước/sau trên lab (C19.2) chưa làm.
+- Debezium (transaction log tailing) không làm: kết case khi chưa có. Số đo trước/sau trên lab (C19.2) không làm.
 
 ## Điểm cần học
 
