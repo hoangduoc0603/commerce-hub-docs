@@ -32,3 +32,7 @@ Bối cảnh và các câu hỏi đã chốt nằm ở ticket [17 channel-connec
 - BR-10 ở G1 dựa vào lease. Lease hết hạn giữa lúc refresh (GC pause dài hơn TTL) vẫn có thể sinh hai lần refresh. Fencing và thí nghiệm "tái hiện lỗi trước khi sửa" của F2.2a để G3.
 - Bảng `sync_cursor` bị cập nhật liên tục (mỗi Shop vài lần mỗi 5 phút), nên cần theo dõi bloat và autovacuum khi lên 5.000 Shop (SIM-03).
 - Xét lại khi: G3 thêm lệnh đẩy tồn và Redis, hoặc số đo cho thấy hàm claim là nút thắt.
+
+## Ghi chú
+
+- 2026-12-14 (case 4): single-flight của BR-10 chuyển sang quyền refresh trên dòng `shop_authorization`, kèm compare-and-set theo `token_version` ([ADR-0022](0022-token-refresh-claim-on-authorization-row.md)). Việc `TOKEN` vẫn là loại việc của hàng đợi này, nhưng giờ chỉ là bộ hẹn giờ cho cách làm mới chủ động. Gạch đầu dòng "BR-10 ở G1 dựa vào lease" ở mục Hệ quả được thay bằng ADR-0022. Lý do loại phương án "việc poll tự làm mới token" cũng không còn: refresh đã an toàn từ mọi đường. Bên đọc vẫn nên làm mới chủ động qua việc `TOKEN`.
