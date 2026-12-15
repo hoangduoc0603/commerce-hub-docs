@@ -46,6 +46,10 @@ _Avoid_: Source
 Một gian hàng cụ thể trên một Marketplace mà Workspace đã được ủy quyền truy cập. Một Workspace có nhiều Shop, kể cả nhiều Shop trên cùng Marketplace.
 _Avoid_: Channel account, store, seller account
 
+**Webhook**:
+Thông báo một Marketplace đẩy tới hệ thống khi có thay đổi (đơn đổi trạng thái, Shop thu hồi ủy quyền…). Chỉ là tín hiệu "có thay đổi"; dữ liệu đúng lấy từ API của sàn (BR-31). Có thể trùng, sai thứ tự hoặc mất, nên luôn có đối soát đi kèm. Trong `channel-connector`, webhook đã kiểm chữ ký được ghi vào **webhook inbox** trước khi trả lời sàn.
+_Avoid_: Push, push notification (chỉ dùng khi trích tài liệu Shopee), callback
+
 **Simulator**:
 Bản giả lập một Marketplace hoặc hãng vận chuyển, tái hiện hành vi thật của nó (kể cả lỗi) để hệ thống được kiểm chứng như khi chạy với sàn thật.
 _Avoid_: Mock, stub, fake
